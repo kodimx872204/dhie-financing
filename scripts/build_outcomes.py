@@ -2,7 +2,11 @@
 """Build public/data/outcomes.csv from WHO Global Health Observatory (GHO) CSV exports.
 
 Usage:
-    python3 scripts/build_outcomes.py file1.csv [file2.csv ...] [--out public/data] [--last-year 2023]
+    python3 scripts/build_outcomes.py file1.csv [file2.xlsx ...] [--out public/data] [--last-year 2023]
+
+Also reads UN IGME estimate workbooks (childmortality.org, e.g. UNIGME-2025-Country-Sex-specific_U5MR-CMR-and-IMR.xlsx):
+under-5 mortality is taken from the U5MR estimates sheet; when only male and female estimates are given, the
+both-sexes rate is derived by weighting them by births (sex ratio at birth SRB, default 1.03 boys per girl).
 
 Accepts both GHO export layouts (the data-portal layout with SpatialDimValueCode/Period/FactValueNumeric,
 and the API layout with SpatialDim/TimeDim/NumericValue). Keeps national totals (both sexes, total
@@ -23,6 +27,7 @@ INDICATORS = {
     "FINPROTECTION_CATA_TOT_10_POP": "cata10",
     "FINPROTECTION_CATA_TOT_25_POP": "cata25",
     "CRUDE_DEATH_RATE_BOTH_SEXES_TOTAL": "cdr",
+    "IGME_u5mr": "u5mr",  # UN IGME workbook, see read_igme()
 }
 TOTAL_LABELS = {"Total", "Both sexes", "_T", "BTSX", "SEX_BTSX", "RESIDENCEAREATYPE_TOTL", "TOTAL"}
 
@@ -58,6 +63,49 @@ def read_gho(path):
     return out, msg
 
 
+SRB = 1.03  # boys per girl at birth; 1.03 vs 1.05 changes the derived rates by under 0.2%
+
+
+def read_igme(path, sheet_key="U5MR", key="u5mr"):
+    """UN IGME estimates workbook -> rows (Median, Lower, Upper). Uses a Total/Both sexes block if present,
+    otherwise derives the both-sexes rate from the Male and Female blocks."""
+    book = pd.read_excel(path, sheet_name=None, header=None)
+    sheet = next((n for n in book if sheet_key.lower() in n.lower() and "estimate" in n.lower()), None)
+    if sheet is None:
+        return pd.DataFrame(), f"{Path(path).name}: no '{sheet_key} estimates' sheet (is this the estimates file, not the input database?)"
+    v = book[sheet]
+    hr = next(i for i in range(min(40, len(v))) if str(v.iat[i, 0]).strip() == "ISO.Code")
+    bound_col = next(j for j in range(v.shape[1]) if "Uncertainty" in str(v.iat[hr, j]))
+    lab, cols = None, {}
+    for j in range(bound_col + 1, v.shape[1]):
+        if pd.notna(v.iat[hr, j]):
+            lab = str(v.iat[hr, j]).strip()
+        if pd.notna(v.iat[hr + 1, j]):
+            cols[(int(v.iat[hr + 1, j]), lab)] = j
+    labels = {l for _, l in cols}
+    total = next((l for l in ("Total", "Both sexes", "Both Sexes") if l in labels), None)
+    body = v.iloc[hr + 2:]
+    body = body[body[0].notna()]
+    rows = []
+    for _, r in body.iterrows():
+        for (y, l), j in cols.items():
+            if total:
+                if l != total: continue
+                val = r[j]
+            else:
+                if l != "Male": continue
+                m, f = r[j], r[cols.get((y, "Female"), j)]
+                val = (SRB * m + f) / (SRB + 1) if pd.notna(m) and pd.notna(f) else None
+            if val is not None and pd.notna(val):
+                rows.append((r[0], str(r[bound_col]).strip(), y, float(val)))
+    d = pd.DataFrame(rows, columns=["code", "bound", "year", "v"])
+    w = d.pivot_table(index=["code", "year"], columns="bound", values="v").reset_index()
+    out = pd.DataFrame({"gho": "IGME_" + key, "code": w["code"], "year": w["year"], "value": w.get("Median"),
+                        "low": w.get("Lower"), "high": w.get("Upper")})
+    how = f"the '{total}' estimates" if total else f"male and female estimates weighted by births (SRB {SRB})"
+    return out, f"{Path(path).name}: {len(out)} rows of {key} from {how}"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+")
@@ -71,7 +119,7 @@ def main():
 
     frames = []
     for f in a.files:
-        df, msg = read_gho(f)
+        df, msg = read_igme(f) if str(f).lower().endswith((".xlsx", ".xls")) else read_gho(f)
         print(msg)
         if not df.empty:
             frames.append(df)
@@ -94,6 +142,7 @@ def main():
         old = old[~old.indicator.isin(set(d.indicator))]
         d = pd.concat([old, d[["code", "indicator", "year", "value", "low", "high"]]])
     d = d[["code", "indicator", "year", "value", "low", "high"]].sort_values(["indicator", "code", "year"])
+    d[["value", "low", "high"]] = d[["value", "low", "high"]].round(3)
     d.to_csv(path, index=False)
     summary = d.groupby("indicator").agg(rows=("value", "size"), countries=("code", "nunique"),
                                          first=("year", "min"), last=("year", "max"))

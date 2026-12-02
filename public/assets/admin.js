@@ -216,7 +216,7 @@
     try {
       say('#out-msg', 'Reading…');
       const { codes, last } = await panelCodes();
-      const res = GHED.ingestGHO(await f.text(), codes, last);
+      const res = /\.xlsx$/i.test(f.name) ? GHED.ingestIGME(new Uint8Array(await f.arrayBuffer()), codes, last) : GHED.ingestGHO(await f.text(), codes, last);
       say('#out-msg', res.notes.join(' '));
       for (const ind of res.indicators) {
         const card = el('div', { className: 'card' });

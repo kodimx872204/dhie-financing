@@ -351,6 +351,13 @@
           evidence: `Maternal mortality is about ${fmtv(mmr.drc)} per 100,000 live births (median over ${p.win.replace('-', '–')}), against the SDG 3.1 target of under 70 and a ${grp} median of ${fmtv(mmr.median)}. DRC ranks ${mmr.rank_best} of ${mmr.of} (1 = lowest mortality).`,
           action: 'Protect funding for skilled birth attendance, emergency obstetric care and family planning; these are among the most cost-effective uses of additional public health money.' });
       }
+      const u5 = O('u5mr');
+      if (u5 && u5.drc != null && u5.drc > 25) {
+        const l = ((OUTC.get('u5mr') || new Map()).get('COD') || []), v15 = (l.find((d) => d.year === 2015) || {}).value, last = l[l.length - 1];
+        out.push({ id: 'u5mr', level: 'high', title: 'Child deaths are high and no longer falling',
+          evidence: `Under-5 mortality is about ${fmtv(last.value)} per 1,000 live births (${last.year})${v15 != null ? `, against ${fmtv(v15)} in 2015` : ''}: roughly one child in ${Math.round(1000 / last.value)} dies before age five. The SDG 3.2 target is 25 and the ${grp} median is ${fmtv(u5.median)}; DRC ranks ${u5.rank_best} of ${u5.of} (1 = lowest).`,
+          action: 'Prioritise funding for the main killers of young children (malaria, pneumonia, diarrhoea, newborn conditions, malnutrition): community case management, immunisation, and care around birth.' });
+      }
       const c25 = O('cata25');
       if (c25 && c25.drc_year && c25.drc_year < Y.last - 7) {
         out.push({ id: 'finprot', level: 'medium', title: 'Financial protection data are out of date',

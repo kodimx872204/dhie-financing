@@ -333,3 +333,69 @@
   root.GHED.ingestGHO = ingestGHO;
   root.GHED.GHO = GHO;
 })(typeof self !== 'undefined' ? self : globalThis);
+
+/* UN IGME estimates workbook (.xlsx) -> under-5 mortality rows. Mirrors read_igme() in scripts/build_outcomes.py. */
+(function (root) {
+  'use strict';
+  const SRB = 1.03; // boys per girl at birth; 1.03 vs 1.05 changes the derived rate by under 0.2%
+  const colNum = (L) => { let n = 0; for (const ch of L) n = n * 26 + ch.charCodeAt(0) - 64; return n; };
+  function readRows(bytes, sst) {
+    const xml = new TextDecoder().decode(bytes), rows = new Map();
+    const cellRe = /<c r="([A-Z]+)(\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, vRe = /<v>([\s\S]*?)<\/v>/, tRe = /<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g;
+    let m;
+    while ((m = cellRe.exec(xml))) {
+      if (m[4] == null) continue;
+      const type = (/\bt="([^"]+)"/.exec(m[3]) || [])[1] || 'n';
+      let v = null;
+      if (type === 'inlineStr') { let s = '', k; tRe.lastIndex = 0; while ((k = tRe.exec(m[4]))) s += k[1]; v = s; }
+      else { const x = vRe.exec(m[4]); if (!x) continue; v = type === 's' ? sst[+x[1]] : (type === 'str' ? x[1] : +x[1]); }
+      const r = +m[2]; if (!rows.has(r)) rows.set(r, new Map()); rows.get(r).set(colNum(m[1]), v);
+    }
+    return rows;
+  }
+  function ingestIGME(xlsxBytes, codes, lastYear) {
+    const files = fflate.unzipSync(xlsxBytes, { filter: (f) => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/sheet\d+\.xml)$/.test(f.name) });
+    if (!files['xl/workbook.xml']) throw new Error('This is not an Excel workbook (.xlsx).');
+    const dec = new TextDecoder(), wb = dec.decode(files['xl/workbook.xml']), rels = dec.decode(files['xl/_rels/workbook.xml.rels']);
+    const relMap = {}; for (const x of rels.matchAll(/<Relationship\b[^>]*\bId="([^"]+)"[^>]*\bTarget="([^"]+)"/g)) relMap[x[1]] = x[2].replace(/^\/?(xl\/)?/, 'xl/');
+    for (const x of rels.matchAll(/<Relationship\b[^>]*\bTarget="([^"]+)"[^>]*\bId="([^"]+)"/g)) relMap[x[2]] = x[1].replace(/^\/?(xl\/)?/, 'xl/');
+    const sheets = [...wb.matchAll(/<sheet\b[^>]*\bname="([^"]+)"[^>]*\br:id="([^"]+)"/g)].map((x) => [x[1], relMap[x[2]]]);
+    const hit = sheets.find(([n]) => /u5mr/i.test(n) && /estimate/i.test(n));
+    if (!hit) throw new Error('No “U5MR estimates” sheet found. Use the UN IGME estimates file from childmortality.org, not the input database.');
+    const sstXml = files['xl/sharedStrings.xml'] ? dec.decode(files['xl/sharedStrings.xml']) : '';
+    const sst = [...sstXml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((x) => [...x[1].matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((y) => y[1]).join('').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+    const rows = readRows(files[hit[1]], sst);
+    const hr = [...rows.keys()].sort((a, b) => a - b).find((r) => String(rows.get(r).get(1) || '').trim() === 'ISO.Code');
+    if (!hr) throw new Error('Could not find the ISO.Code header row in the U5MR sheet.');
+    const head = rows.get(hr), yrs = rows.get(hr + 1) || new Map();
+    const boundCol = [...head].find(([, v]) => /Uncertainty/.test(String(v)))[0];
+    const cols = new Map(); let lab = null;
+    const maxCol = Math.max(...[...head.keys(), ...yrs.keys()]);
+    for (let j = boundCol + 1; j <= maxCol; j++) { if (head.has(j)) lab = String(head.get(j)).trim(); if (yrs.has(j)) cols.set(+yrs.get(j) + '|' + lab, j); }
+    const labels = new Set([...cols.keys()].map((k) => k.split('|')[1]));
+    const total = ['Total', 'Both sexes', 'Both Sexes'].find((l) => labels.has(l));
+    const acc = new Map();
+    for (const [r, row] of rows) {
+      if (r <= hr + 1) continue;
+      const code = row.get(1), bound = String(row.get(boundCol) || '').trim();
+      if (!codes.has(code) || !['Median', 'Lower', 'Upper'].includes(bound)) continue;
+      for (const [k, j] of cols) {
+        const [y, l] = k.split('|'), year = +y;
+        if (year < 2000 || (lastYear && year > lastYear)) continue;
+        let v = null;
+        if (total) { if (l !== total) continue; v = row.get(j); }
+        else { if (l !== 'Male') continue; const mm = row.get(j), ff = row.get(cols.get(y + '|Female')); if (typeof mm === 'number' && typeof ff === 'number') v = (SRB * mm + ff) / (SRB + 1); }
+        if (typeof v !== 'number') continue;
+        const id = code + '|' + year; if (!acc.has(id)) acc.set(id, { code, year, value: null, low: null, high: null });
+        acc.get(id)[{ Median: 'value', Lower: 'low', Upper: 'high' }[bound]] = Math.round(v * 1000) / 1000;
+      }
+    }
+    const out = [...acc.values()].filter((d) => d.value != null).sort((a, b) => a.code < b.code ? -1 : a.code > b.code ? 1 : a.year - b.year);
+    if (!out.length) throw new Error('No under-5 mortality values found for the dashboard countries.');
+    const years = out.map((d) => d.year), drc = out.filter((d) => d.code === 'COD');
+    return { indicators: [{ key: 'u5mr', rows: out, countries: new Set(out.map((d) => d.code)).size, first: Math.min(...years), last: Math.max(...years),
+      drc_latest: drc.length ? drc[drc.length - 1] : null, missing: [...codes].filter((c) => !out.some((d) => d.code === c)) }],
+      notes: [total ? `Used the “${total}” estimates.` : `Both-sexes rate derived from male and female estimates, weighted by births (${SRB} boys per girl).`] };
+  }
+  root.GHED.ingestIGME = ingestIGME;
+})(typeof self !== 'undefined' ? self : globalThis);

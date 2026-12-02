@@ -123,6 +123,8 @@ for (const r of outCsv) {
 }
 for (const m of OUTC.values()) for (const l of m.values()) l.sort((a, b) => a.year - b.year);
 ctx.DHIE.setOutcomes(OUTC);
+// as the app does on load: annual outcome values on the panel rows
+for (const r of panel) for (const [k, m] of OUTC) { const l = m.get(r.code); const v = l && l.find((d) => d.year === +r.year); r[k] = v ? v.value : null; }
 
 test('outcomes: UHC and maternal mortality scorecard for DRC', () => {
   const rows = calc.outcomes(panel, P());
@@ -145,4 +147,12 @@ test('outcome vs spending scatter has a fit and DRC', () => {
   assert.ok(sc.fit && sc.fit.slope > 0 && sc.fit.expected > 20);
   const m = calc.outcomeScatter(panel, P(), 'mmr');
   assert.ok(m.fit.slope < 0, 'more spending, lower maternal mortality');
+});
+
+test('under-5 mortality: DRC far above SDG 3.2 and peers, with a target row', () => {
+  const u = calc.outcomes(panel, P()).find((r) => r.indicator === 'u5mr');
+  assert.ok(u.drc > 85 && u.drc < 95, String(u.drc));
+  assert.ok(u.median < u.drc && u.target === 25);
+  const t = calc.targets(panel, P(), calc.snapshot(panel, P())).find((r) => r.indicator === 'u5mr');
+  assert.ok(t && t.status !== 'met');
 });
