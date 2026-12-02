@@ -112,3 +112,37 @@ test('findings are generated with evidence and an action', () => {
   assert.ok(f.every((x) => x.title && x.evidence && x.action));
   assert.equal(f[0].level, 'high');
 });
+
+// ---------- Outcomes ----------
+const outCsv = d3.csvParse(fs.readFileSync(new URL('data/outcomes.csv', root), 'utf8'));
+const OUTC = new Map();
+for (const r of outCsv) {
+  if (!OUTC.has(r.indicator)) OUTC.set(r.indicator, new Map());
+  const m = OUTC.get(r.indicator); if (!m.has(r.code)) m.set(r.code, []);
+  m.get(r.code).push({ year: +r.year, value: +r.value });
+}
+for (const m of OUTC.values()) for (const l of m.values()) l.sort((a, b) => a.year - b.year);
+ctx.DHIE.setOutcomes(OUTC);
+
+test('outcomes: UHC and maternal mortality scorecard for DRC', () => {
+  const rows = calc.outcomes(panel, P());
+  const uhc = rows.find((r) => r.indicator === 'uhc_sci'), mmr = rows.find((r) => r.indicator === 'mmr');
+  assert.ok(uhc.drc >= 39 && uhc.drc <= 42, String(uhc.drc));
+  assert.ok(mmr.drc > 400 && mmr.drc < 520, String(mmr.drc));
+  assert.ok(mmr.median < mmr.drc);
+  assert.equal(mmr.target, 70);
+});
+
+test('outcomes: sparse catastrophic spending uses the latest survey', () => {
+  const c = calc.outcomes(panel, P()).find((r) => r.indicator === 'cata25');
+  assert.equal(c.drc_year, 2012);
+  assert.equal(c.drc, 0.61);
+});
+
+test('outcome vs spending scatter has a fit and DRC', () => {
+  const sc = calc.outcomeScatter(panel, P(), 'uhc_sci');
+  assert.ok(sc.rows.some((r) => r.code === 'COD'));
+  assert.ok(sc.fit && sc.fit.slope > 0 && sc.fit.expected > 20);
+  const m = calc.outcomeScatter(panel, P(), 'mmr');
+  assert.ok(m.fit.slope < 0, 'more spending, lower maternal mortality');
+});

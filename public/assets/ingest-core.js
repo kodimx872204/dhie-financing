@@ -263,3 +263,73 @@
 
   root.GHED = { ingestGHED, ingestPanelCSV, validate, OUT_COLS, GROUPS };
 })(typeof self !== 'undefined' ? self : globalThis);
+
+/* WHO Global Health Observatory CSV exports -> outcome rows. Mirrors scripts/build_outcomes.py. */
+(function (root) {
+  'use strict';
+  const GHO = {
+    UHC_INDEX_REPORTED: 'uhc_sci', MDG_0000000026: 'mmr', MDG_0000000007: 'u5mr', CHILDMORT5TO14: 'mort5_14',
+    WHOSIS_000004: 'adult_mort', FINPROTECTION_CATA_TOT_10_POP: 'cata10', FINPROTECTION_CATA_TOT_25_POP: 'cata25',
+    CRUDE_DEATH_RATE_BOTH_SEXES_TOTAL: 'cdr'
+  };
+  const TOTALS = new Set(['Total', 'Both sexes', '_T', 'BTSX', 'SEX_BTSX', 'RESIDENCEAREATYPE_TOTL', 'TOTAL']);
+
+  function parseCSV(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    text = text.replace(/^﻿/, '');
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+      else if (c === '"') q = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter((r) => r.length > 1 || r[0] !== '');
+  }
+
+  /* codes: Set of ISO3 codes to keep; lastYear: drop later years (projections). */
+  function ingestGHO(text, codes, lastYear) {
+    const all = parseCSV(text);
+    if (all.length < 2) throw new Error('The file has no data rows (only a header). Download it again from the GHO.');
+    const h = all[0].map((s) => s.trim()), ix = (n) => h.indexOf(n);
+    const portal = ix('SpatialDimValueCode') >= 0;
+    const col = portal ? { code: 'SpatialDimValueCode', year: 'Period', value: 'FactValueNumeric', low: 'FactValueNumericLow', high: 'FactValueNumericHigh' }
+      : ix('SpatialDim') >= 0 ? { code: 'SpatialDim', year: 'TimeDim', value: 'NumericValue', low: 'Low', high: 'High' } : null;
+    if (!col || ix('IndicatorCode') < 0) throw new Error('This is not a WHO GHO export (expected IndicatorCode, SpatialDimValueCode/SpatialDim and Period/TimeDim columns).');
+    const dims = (portal ? ['Dim1', 'Dim2', 'Dim3'] : ['SexDim', 'AgeDim', 'Dim1', 'Dim2', 'Dim3']).map(ix).filter((i) => i >= 0);
+    const C = Object.fromEntries(Object.entries(col).map(([k, n]) => [k, ix(n)]));
+    const found = new Map(); let disagg = 0, other = 0, future = 0;
+    // a dimension is a breakdown only if it varies within an indicator (a fixed "5-14 years" age group is not)
+    const distinct = new Map();
+    for (const r of all.slice(1)) for (const i of dims) { const k = r[ix('IndicatorCode')] + '|' + i; if (!distinct.has(k)) distinct.set(k, new Set()); distinct.get(k).add(r[i]); }
+    for (const r of all.slice(1)) {
+      const key = GHO[r[ix('IndicatorCode')]];
+      if (!key) { other++; continue; }
+      if (dims.some((i) => r[i] && !TOTALS.has(r[i]) && distinct.get(r[ix('IndicatorCode')] + '|' + i).size > 1)) { disagg++; continue; }
+      const code = r[C.code], year = +r[C.year], value = r[C.value] === '' ? null : +r[C.value];
+      if (!codes.has(code) || value == null || !Number.isFinite(value)) continue;
+      if (year < 2000) continue;
+      if (lastYear && year > lastYear) { future++; continue; }
+      if (!found.has(key)) found.set(key, new Map());
+      const num = (v) => v === '' || v == null || !Number.isFinite(+v) ? null : +v;
+      found.get(key).set(code + '|' + year, { code, year, value, low: C.low >= 0 ? num(r[C.low]) : null, high: C.high >= 0 ? num(r[C.high]) : null });
+    }
+    const indicators = [...found].map(([key, m]) => {
+      const rows = [...m.values()].sort((a, b) => a.code < b.code ? -1 : a.code > b.code ? 1 : a.year - b.year);
+      const years = rows.map((r) => r.year), drc = rows.filter((r) => r.code === 'COD');
+      return { key, rows, countries: new Set(rows.map((r) => r.code)).size, first: Math.min(...years), last: Math.max(...years),
+        drc_latest: drc.length ? drc[drc.length - 1] : null, missing: [...codes].filter((c) => !rows.some((r) => r.code === c)) };
+    });
+    const notes = [];
+    if (disagg) notes.push(`${disagg} rows broken down by sex, age, area or household type were skipped; only national totals are kept.`);
+    if (future) notes.push(`${future} rows after ${lastYear} were skipped (projections).`);
+    if (other) notes.push(`${other} rows of other indicators were ignored.`);
+    if (!indicators.length) throw new Error(disagg ? 'The file only has breakdowns (e.g. by household type) and no national total. Download the national total from the GHO.'
+      : 'None of the supported indicators was found for the dashboard countries. Supported: ' + Object.keys(GHO).join(', '));
+    return { indicators, notes };
+  }
+  root.GHED.ingestGHO = ingestGHO;
+  root.GHED.GHO = GHO;
+})(typeof self !== 'undefined' ? self : globalThis);

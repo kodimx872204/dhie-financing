@@ -8,5 +8,43 @@
   "country_count": 41,
   "row_count": 564,
   "source_file": "GHED_data.XLSX",
-  "source_sha256": "8cf7c04ede53281ab9003353806b55329068a090d32a68e8df1766676a886b3c"
+  "source_sha256": "8cf7c04ede53281ab9003353806b55329068a090d32a68e8df1766676a886b3c",
+  "outcomes": {
+    "adult_mort": {
+      "rows": 984,
+      "countries": 41,
+      "first": 2000,
+      "last": 2023
+    },
+    "cata25": {
+      "rows": 114,
+      "countries": 39,
+      "first": 2000,
+      "last": 2021
+    },
+    "cdr": {
+      "rows": 936,
+      "countries": 39,
+      "first": 2000,
+      "last": 2023
+    },
+    "mmr": {
+      "rows": 984,
+      "countries": 41,
+      "first": 2000,
+      "last": 2023
+    },
+    "mort5_14": {
+      "rows": 984,
+      "countries": 41,
+      "first": 2000,
+      "last": 2023
+    },
+    "uhc_sci": {
+      "rows": 984,
+      "countries": 41,
+      "first": 2000,
+      "last": 2023
+    }
+  }
 }

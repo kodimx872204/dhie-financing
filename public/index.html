@@ -14,7 +14,7 @@
   <div class="wrap topbar-in">
     <div class="brand"><span class="logo" aria-hidden="true"></span><span>DRC Health Intelligence Engine</span></div>
     <nav aria-label="Sections">
-      <a href="#findings-card">Findings</a><a href="#targets-card">Targets</a><a href="#sim-card">Simulator</a><a href="#trend-card">Trend</a><a href="#income-card">Income</a><a href="#scorecard">Scorecard</a><a href="#downloads">Data</a>
+      <a href="#findings-card">Findings</a><a href="#targets-card">Targets</a><a href="#sim-card">Simulator</a><a href="#outcomes-card">Outcomes</a><a href="#trend-card">Trend</a><a href="#income-card">Income</a><a href="#scorecard">Scorecard</a><a href="#downloads">Data</a>
     </nav>
   </div>
 </header>
@@ -129,6 +129,48 @@
       <p class="note">Constant <span data-bind="const-year">2023</span> US$. Population grows at its rate over the last decade. The peer median is held at today’s level, although peers will also grow, so the dates are optimistic. This is an illustration of fiscal space, not a forecast.</p>
     </section>
 
+    <section class="card" id="outcomes-card" hidden>
+      <h2>Coverage and outcomes: what the spending buys</h2>
+      <p class="sub">Health service coverage, mortality and financial protection from the WHO Global Health Observatory, set against government health spending. Values are medians over <span data-bind="win">—</span>, or the latest survey for survey-based indicators.</p>
+      <div class="controls-inline">
+        <label>Outcome indicator <select id="o-ind"></select></label>
+      </div>
+      <p class="note warn-note" data-bind="o-caveat"></p>
+      <div class="grid">
+        <div>
+          <h3 class="h3"><span data-bind="o-short">—</span> vs government health spending per person</h3>
+          <p data-bind="o-fit"></p>
+          <div class="legend">
+            <span><i class="sw dot" style="background:var(--c-drc)"></i>DRC</span>
+            <span class="lg-cmp"><i class="sw dot" style="background:var(--c-cmp)"></i><span data-bind="cmp-name">—</span></span>
+            <span><i class="sw dot" style="background:var(--c-muted)"></i>Peer group</span>
+            <span><i class="sw dot" style="background:var(--c-faint)"></i>Other countries</span>
+            <span><i class="sw" style="background:var(--c-peer)"></i>Trend across countries</span>
+          </div>
+          <div class="chart" id="out-scatter"></div>
+        </div>
+        <div>
+          <h3 class="h3"><span data-bind="o-short">—</span>: DRC against the peer range</h3>
+          <div class="legend">
+            <span><i class="sw" style="background:var(--c-drc)"></i>DRC</span>
+            <span class="lg-cmp"><i class="sw" style="background:var(--c-cmp)"></i><span data-bind="cmp-name">—</span></span>
+            <span><i class="sw" style="background:var(--c-peer)"></i>Peer median</span>
+            <span><i class="sw band" style="background:var(--c-peer)"></i>Middle 50%</span>
+          </div>
+          <div class="chart" id="out-trend"></div>
+        </div>
+      </div>
+      <h3 class="h3">Outcomes scorecard</h3>
+      <div class="tablewrap">
+        <table class="tbl">
+          <caption class="sr">DRC coverage and outcome indicators against peers</caption>
+          <thead><tr><th scope="col">Indicator</th><th scope="col">DRC</th><th scope="col">Comparison country</th><th scope="col">Peer median</th><th scope="col">Middle 50% of peers</th><th scope="col">DRC rank (1 = best)</th><th scope="col">Expected for DRC’s spending</th><th scope="col">SDG target</th></tr></thead>
+          <tbody id="out-score"></tbody>
+        </table>
+      </div>
+      <p class="note">“Expected for DRC’s spending” is the value the cross-country trend predicts at DRC’s level of government health spending per person. Outcomes also depend on income, conflict, education and much else, so treat it as a rough reference, not a verdict. <span data-bind="o-source"></span></p>
+    </section>
+
     <section class="card" id="trend-card">
       <h2>DRC against the peer range, <span data-bind="span-all">2010–2023</span></h2>
       <p class="sub"><span data-bind="trend-title">—</span>. The band is the middle half of peers (25th to 75th percentile); DRC is not counted among its peers.</p>
@@ -222,6 +264,8 @@
         <button type="button" class="btn" data-dl="targets">Distance to targets</button>
         <button type="button" class="btn" data-dl="simulation">Simulator scenario</button>
         <button type="button" class="btn" data-dl="findings">Findings</button>
+        <button type="button" class="btn" data-dl="outcomes">Outcomes scorecard</button>
+        <button type="button" class="btn" data-dl="outcome_scatter">Outcome vs spending</button>
       </div>
     </section>
 
@@ -242,6 +286,8 @@
         <li><b>Targets:</b> Abuja Declaration (2001): 15% of government spending on health. Government health spending of at least 5% of GDP (Chatham House 2014; McIntyre, Meheus and Røttingen 2017). Out-of-pocket payments below 15–20% of health spending, the level below which catastrophic spending tends to be rare (WHO World Health Report 2010). These are benchmarks for discussion, not legal obligations.</li>
         <li><b>Derived indicators:</b> government health spending as % of GDP = health spending % of GDP × government share of health spending; government spending (all sectors) as % of GDP = that figure ÷ health share of government spending. Both are exact identities in GHED.</li>
         <li><b>Simulator:</b> government health spending per person = GDP per person × government spending/GDP × health share, calibrated on DRC’s latest actual value. Budget shares move linearly from today’s level to the chosen level by the target year.</li>
+        <li><b>Coverage and outcomes</b> come from the WHO Global Health Observatory: UHC service coverage index (SDG 3.8.1); maternal mortality ratio (SDG 3.1.1); mortality aged 5–14; adult mortality (probability of dying between 15 and 60); population with catastrophic health spending above 10% and 25% of household budget (SDG 3.8.2, survey-based); crude death rate (shown for completeness, but mostly a reflection of age structure). Only national totals and observed years are used; WHO projections are left out. Mortality estimates are modelled and have wide uncertainty ranges.</li>
+        <li><b>SDG targets:</b> maternal mortality below 70 per 100,000 live births (SDG 3.1) and under-5 mortality of 25 per 1,000 or lower (SDG 3.2), both by 2030. The 3.1 target is a global average, so it is a demanding benchmark for an individual high-burden country.</li>
         <li><b>Funding gap:</b> (peer median − DRC), in government health spending per person, multiplied by DRC’s 2023 population. This is an illustration, not a costed target.</li>
       </ul>
     </details>

@@ -29,7 +29,7 @@
     if (!ROLE) { show('#noaccess'); bind('me', USER.email); return; }
     show('#app');
     $$('.owner-only').forEach((e) => { e.hidden = ROLE !== 'owner'; });
-    await Promise.all([loadPublished(), loadVersions(), loadAudit(), ROLE === 'owner' ? loadTeam() : null]);
+    await Promise.all([loadPublished(), loadVersions(), loadAudit(), ROLE === 'owner' ? loadTeam() : null, ROLE === 'owner' ? loadOutcomeSources() : null]);
   }
   sb.auth.onAuthStateChange((evt) => { if (evt === 'SIGNED_IN' || evt === 'SIGNED_OUT') refreshAuth(); });
 
@@ -188,6 +188,56 @@
     await Promise.all([loadVersions(), loadAudit()]);
   }
 
+
+  // ---------- Outcome indicators (WHO GHO) ----------
+  const OUT_LABEL = { uhc_sci: 'UHC service coverage index', mmr: 'Maternal mortality ratio', u5mr: 'Under-5 mortality', mort5_14: 'Mortality aged 5–14',
+    adult_mort: 'Adult mortality (15–60)', cata10: 'Catastrophic spending >10%', cata25: 'Catastrophic spending >25%', cdr: 'Crude death rate' };
+  async function panelCodes() {
+    if (PUBLISHED && PUBLISHED.rows) return { codes: new Set(PUBLISHED.rows.map((r) => r.code)), last: PUBLISHED.meta.last_year };
+    const txt = await fetch('data/drc_peers_panel.csv', { cache: 'no-cache' }).then((r) => r.text());
+    const rows = txt.trim().split(/\r?\n/).slice(1).map((l) => l.split(','));
+    return { codes: new Set(rows.map((r) => r[0])), last: Math.max(...rows.map((r) => +r[2])) };
+  }
+  async function loadOutcomeSources() {
+    const tb = $('#out-body'); tb.replaceChildren();
+    const { data, error } = await sb.from('outcome_sources').select('*').order('indicator');
+    if (error) { tb.append(el('tr', {}, el('td', { colSpan: 4, textContent: error.message }))); return; }
+    const have = new Map(data.map((s) => [s.indicator, s]));
+    for (const [k, label] of Object.entries(OUT_LABEL)) {
+      const s = have.get(k);
+      tb.append(el('tr', {}, [el('td', { textContent: label }), el('td', { textContent: s ? String(s.country_count) : '—' }),
+        el('td', { textContent: s ? `${s.first_year}–${s.last_year}` : '—' }),
+        el('td', { className: 'small', textContent: s ? `${s.source_file}, ${fmtDate(s.updated_at)} by ${s.updated_by_email}` : 'Built-in copy (or not available)' })]));
+    }
+  }
+  $('#out-file').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; const box = $('#out-preview'); box.replaceChildren(); say('#out-msg', '');
+    if (!f) return;
+    try {
+      say('#out-msg', 'Reading…');
+      const { codes, last } = await panelCodes();
+      const res = GHED.ingestGHO(await f.text(), codes, last);
+      say('#out-msg', res.notes.join(' '));
+      for (const ind of res.indicators) {
+        const card = el('div', { className: 'card' });
+        const miss = ind.missing.length ? ` Missing: ${ind.missing.join(', ')}.` : '';
+        card.append(el('h3', { textContent: OUT_LABEL[ind.key] || ind.key }),
+          el('p', { textContent: `${ind.rows.length} values, ${ind.countries} of ${codes.size} countries, ${ind.first}–${ind.last}. DRC latest: ${ind.drc_latest ? ind.drc_latest.value + ' (' + ind.drc_latest.year + ')' : 'not in the file'}.${miss}` }));
+        const btn = el('button', { type: 'button', className: 'btn btn-primary', textContent: 'Replace on the public site' });
+        const msg = el('p', { className: 'status' });
+        btn.addEventListener('click', async () => {
+          if (!confirm(`Replace “${OUT_LABEL[ind.key] || ind.key}” on the public site with ${ind.rows.length} values from ${f.name}?`)) return;
+          btn.disabled = true; msg.textContent = 'Saving…';
+          const { data, error } = await sb.rpc('replace_outcome', { p_indicator: ind.key, p_rows: ind.rows, p_source: f.name });
+          msg.textContent = error ? 'Could not save: ' + error.message : `Saved ${data} values. The public site now uses this file.`;
+          if (error) btn.disabled = false;
+          loadOutcomeSources(); loadAudit();
+        });
+        card.append(btn, msg); box.append(card);
+      }
+    } catch (err) { say('#out-msg', 'Could not read this file: ' + err.message); }
+  });
+
   // ---------- Team ----------
   async function loadTeam() {
     const { data, error } = await sb.from('team_members').select('email,role,added_at,added_by').order('role').order('email');
@@ -219,7 +269,7 @@
   });
 
   // ---------- Activity ----------
-  const ACTION = { upload: 'uploaded a draft', publish: 'published', rollback: 'restored', delete: 'deleted a version', team_add: 'added a team member', team_remove: 'removed a team member' };
+  const ACTION = { upload: 'uploaded a draft', publish: 'published', rollback: 'restored', delete: 'deleted a version', team_add: 'added a team member', team_remove: 'removed a team member', outcome_update: 'updated an outcome indicator' };
   async function loadAudit() {
     const { data, error } = await sb.from('audit_log').select('at,actor_email,action,detail').order('at', { ascending: false }).limit(20);
     const ul = $('#audit'); ul.replaceChildren();

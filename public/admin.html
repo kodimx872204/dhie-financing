@@ -79,6 +79,17 @@
       <p class="status" id="ds-msg" role="status" aria-live="polite"></p>
     </section>
 
+    <section class="card owner-only" id="outcomes" hidden>
+      <h2>Coverage and outcome indicators</h2>
+      <p class="sub">Upload CSV exports from the WHO Global Health Observatory (one or several indicators per file). Supported: UHC service coverage index, maternal mortality, under-5 mortality, mortality aged 5–14, adult mortality, catastrophic spending (>10% and >25%), crude death rate. Only national totals, the dashboard’s 41 countries and observed years are kept. Saving replaces that indicator on the public site immediately.</p>
+      <div class="tablewrap"><table class="tbl tbl-left"><thead><tr><th scope="col">Indicator</th><th scope="col">Countries</th><th scope="col">Years</th><th scope="col">Source</th></tr></thead><tbody id="out-body"></tbody></table></div>
+      <form id="out-form" class="stack" style="margin-top:14px">
+        <label>GHO CSV file<input type="file" id="out-file" accept=".csv"></label>
+      </form>
+      <p class="status" id="out-msg" role="status" aria-live="polite"></p>
+      <div id="out-preview"></div>
+    </section>
+
     <section class="card owner-only" id="team" hidden>
       <h2>Team</h2>
       <p class="sub">Editors can upload and preview drafts. Owners can also publish, roll back and manage the team. People sign in with the email address you add here.</p>

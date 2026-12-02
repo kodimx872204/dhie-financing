@@ -41,3 +41,14 @@ test('validation fails without DRC and warns on broken shares', () => {
 test('missing columns are rejected with a clear message', () => {
   assert.throws(() => ingestPanelCSV('code,year\nCOD,2020'), /missing columns/);
 });
+
+test('GHO reader keeps national totals and rejects breakdown-only files', () => {
+  const codes = new Set(['COD', 'KEN']);
+  const head = 'IndicatorCode,Indicator,SpatialDimValueCode,Period,FactValueNumeric,FactValueNumericLow,FactValueNumericHigh,Dim1\n';
+  const ok = ctx.GHED.ingestGHO(head + 'WHOSIS_000004,x,COD,2023,228,183,278,Both sexes\nWHOSIS_000004,x,COD,2023,250,,,Male\nWHOSIS_000004,x,KEN,2023,200,,,Both sexes\nWHOSIS_000004,x,COD,2030,100,,,Both sexes\n', codes, 2023);
+  assert.equal(ok.indicators[0].key, 'adult_mort');
+  assert.equal(ok.indicators[0].rows.length, 2);
+  assert.equal(ok.indicators[0].drc_latest.value, 228);
+  assert.throws(() => ctx.GHED.ingestGHO(head + 'FINPROTECTION_CATA_TOT_10_POP,x,COD,2012,5,,,Adults only\nFINPROTECTION_CATA_TOT_10_POP,x,COD,2012,6,,,Multigenerational\n', codes, 2023), /no national total/);
+  assert.throws(() => ctx.GHED.ingestGHO(head, codes, 2023), /no data rows/);
+});

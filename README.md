@@ -72,6 +72,11 @@ If you change the Supabase project, also update the `connect-src` address in `ne
   - the trend over the last 10 years, the year each benchmark is reached at that pace, and a status (met / on track for 2030 / off track / stalled / getting worse)
   - targets are set in `TARGETS` in `assets/app.js`.
 - **Fiscal-space simulator:** sliders for GDP growth, government spending (% of GDP) and the health share of the budget, plus a target year and presets (Abuja 15%, a bigger budget, both). Shows government health spending per person, its share of GDP, extra money compared with the current trend, and the year the peer median is reached. Scenarios are saved in the link.
+- **Coverage and outcomes** (WHO Global Health Observatory):
+  - indicators: UHC service coverage index, maternal mortality, mortality aged 5–14, adult mortality, catastrophic spending, crude death rate
+  - charts: each indicator against government health spending, with the cross-country trend and the "expected for DRC's spending" value, plus a trend against the peer range
+  - an outcomes scorecard, with SDG targets in the targets table
+  - updating: owners upload GHO CSV exports on the admin page, or rebuild the built-in copy with `scripts/build_outcomes.py`.
 - **Data quality on the charts:** hollow points mark years WHO estimated rather than documented.
 - **CSV downloads:** every table and chart, plus the full cleaned panel.
 - **Display:** light and dark themes, responsive down to 360px, keyboard and screen-reader labels, and a print stylesheet.
@@ -152,6 +157,14 @@ The script:
 - flags documented years from WHO's metadata.
 
 Years, comparison windows and the constant-price base year (e.g. 2023 US$) are read from the data, so a release that adds a year or rebases prices needs no code change.
+
+### Update coverage and outcome indicators
+
+Download the indicator from the WHO Global Health Observatory as CSV (national totals for all countries). Then either:
+- sign in at `/admin.html` and upload it under **Coverage and outcome indicators** (owners only), which replaces that indicator on the site immediately, or
+- rebuild the built-in copy with `python3 scripts/build_outcomes.py file1.csv file2.csv ...`.
+
+To support another GHO indicator, add its code to `INDICATORS` in the script, `GHO` in `assets/ingest-core.js` and `OUT` in `assets/app.js`.
 
 ## Methodology notes
 
