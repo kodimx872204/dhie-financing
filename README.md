@@ -66,6 +66,13 @@ If you change the Supabase project, also update the `connect-src` address in `ne
   - who pays (financing mix)
   - seven-indicator scorecard
   - change since before COVID-19
+- **Policy findings:** 3–6 auto-generated findings, each with the evidence and a suggested action. They follow the selected peer group.
+- **Distance to targets:**
+  - DRC against the Abuja 15%, government health spending ≥ 5% of GDP and out-of-pocket ≤ 20% benchmarks, and against the peer median
+  - the trend over the last 10 years, the year each benchmark is reached at that pace, and a status (met / on track for 2030 / off track / stalled / getting worse)
+  - targets are set in `TARGETS` in `assets/app.js`.
+- **Fiscal-space simulator:** sliders for GDP growth, government spending (% of GDP) and the health share of the budget, plus a target year and presets (Abuja 15%, a bigger budget, both). Shows government health spending per person, its share of GDP, extra money compared with the current trend, and the year the peer median is reached. Scenarios are saved in the link.
+- **Data quality on the charts:** hollow points mark years WHO estimated rather than documented.
 - **CSV downloads:** every table and chart, plus the full cleaned panel.
 - **Display:** light and dark themes, responsive down to 360px, keyboard and screen-reader labels, and a print stylesheet.
 

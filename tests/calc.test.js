@@ -70,3 +70,45 @@ test('documented-only filter never adds rows', () => {
   const all = calc.series(panel, P()), doc = calc.series(panel, P({ years: 'doc' }));
   all.forEach((d, i) => assert.ok(doc[i].n <= d.n));
 });
+
+// ---------- Phase 2: targets, trajectories, simulator, findings ----------
+const { derive, TARGETS } = ctx.DHIE;
+derive(panel);
+const snap = () => calc.snapshot(panel, P());
+
+test('derived indicators reproduce the GHED identity', () => {
+  const r = panel.find((x) => x.code === 'COD' && +x.year === 2023);
+  assert.ok(Math.abs(r.gghed_gdp - 0.69) < 0.01, String(r.gghed_gdp));
+  // GDP pc x govt spending share x health share = govt health spending per person
+  const implied = +r.gdp_pc_const * r.gge_gdp / 100 * +r.gghed_gge / 100;
+  assert.ok(Math.abs(implied / +r.gghed_pc_const - 1) < 0.01);
+});
+
+test('targets: Abuja 15% is off track for DRC, with a trajectory', () => {
+  const rows = calc.targets(panel, P(), snap());
+  const abuja = rows.find((r) => r.indicator === 'gghed_gge' && r.kind === 'target');
+  assert.equal(abuja.benchmark_value, TARGETS.gghed_gge.value);
+  assert.equal(abuja.latest_year, 2023);
+  assert.ok(['off_track', 'stalled', 'worsening'].includes(abuja.status));
+  assert.ok(rows.some((r) => r.kind === 'peer'));
+});
+
+test('simulator: current policy follows the baseline; Abuja scales spending by 15/current share', () => {
+  const b = calc.simBase(panel);
+  const base = calc.simulate(panel, P({ sg: b.g_hist, sge: b.gge, shs: b.hs, sy: 2030 }), 8.8);
+  assert.ok(Math.abs(base.atT.scenario_pc - base.atT.baseline_pc) < 0.11);
+  const ab = calc.simulate(panel, P({ sg: b.g_hist, sge: b.gge, shs: 15, sy: 2030 }), 8.8);
+  assert.ok(Math.abs(ab.atT.scenario_pc / ab.atT.baseline_pc - 15 / b.hs) < 0.02);
+  assert.ok(ab.extra_musd > 0 && ab.reach != null && ab.reach <= 2030);
+});
+
+test('findings are generated with evidence and an action', () => {
+  const R = { snapshot: snap() };
+  R.targets = calc.targets(panel, P(), R.snapshot);
+  R.sim = calc.simulate(panel, P({ sg: 1.3, sge: 17.2, shs: 4, sy: 2030 }), 8.8);
+  R.income_fit_gghed = calc.incomeFit(calc.income(panel, P()), P());
+  const f = calc.findings(R, P());
+  assert.ok(f.length >= 3);
+  assert.ok(f.every((x) => x.title && x.evidence && x.action));
+  assert.equal(f[0].level, 'high');
+});

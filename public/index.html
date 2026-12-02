@@ -14,7 +14,7 @@
   <div class="wrap topbar-in">
     <div class="brand"><span class="logo" aria-hidden="true"></span><span>DRC Health Intelligence Engine</span></div>
     <nav aria-label="Sections">
-      <a href="#trend-card">Trend</a><a href="#income-card">Income</a><a href="#mix-card">Who pays</a><a href="#scorecard">Scorecard</a><a href="#change-card">COVID change</a><a href="#downloads">Data</a>
+      <a href="#findings-card">Findings</a><a href="#targets-card">Targets</a><a href="#sim-card">Simulator</a><a href="#trend-card">Trend</a><a href="#income-card">Income</a><a href="#scorecard">Scorecard</a><a href="#downloads">Data</a>
     </nav>
   </div>
 </header>
@@ -43,6 +43,8 @@
         <option value="gghed_pc_const">Government health spending per person (constant US$)</option>
         <option value="che_pc_const">Health spending per person (constant US$)</option>
         <option value="che_gdp">Health spending, % of GDP</option>
+        <option value="gghed_gdp">Government health spending, % of GDP</option>
+        <option value="gge_gdp">Government spending (all sectors), % of GDP</option>
         <option value="gghed_gge">Health share of government spending (%)</option>
         <option value="gghed_che">Government share of health spending (%)</option>
         <option value="oops_che">Out-of-pocket share of health spending (%)</option>
@@ -70,6 +72,63 @@
   <div class="error" id="load-error" hidden role="alert">The data could not be loaded. Check that <code>data/drc_peers_panel.csv</code> is deployed next to this page, then reload.</div>
 
   <div id="content" hidden>
+    <section class="card" id="findings-card">
+      <h2>What this means for policy</h2>
+      <p class="sub">Generated from the data and the peer group selected above. Review before citing: these are prompts for discussion, not official recommendations.</p>
+      <ol class="findings" id="findings"></ol>
+    </section>
+
+    <section class="card" id="targets-card">
+      <h2>Distance to targets</h2>
+      <p class="sub">DRC’s latest value against policy benchmarks and the peer median. “At current pace” extends DRC’s trend over the last 10 years (growth rate for per-person figures, points per year for shares). “On track” means the benchmark is reached by <span data-bind="horizon">2030</span>.</p>
+      <div class="tablewrap">
+        <table class="tbl tbl-targets">
+          <caption class="sr">Distance to targets and trajectories</caption>
+          <thead><tr><th scope="col">Indicator</th><th scope="col">Benchmark</th><th scope="col">DRC latest</th><th scope="col">Gap</th><th scope="col">Trend</th><th scope="col">Reached at current pace</th><th scope="col">Status</th></tr></thead>
+          <tbody id="targets"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="sim-card">
+      <h2>Fiscal-space simulator</h2>
+      <p class="sub">How much could the government spend on health per person? It depends on three levers: economic growth, the size of the government budget, and the share of that budget that goes to health. Move the sliders; budget shares change gradually until the target year.</p>
+      <p class="note" data-bind="sim-base">—</p>
+      <div class="sim">
+        <div class="sim-controls">
+          <label>Real GDP growth per person, per year <output data-bind="sim-g">—</output>
+            <input type="range" id="s-sg" min="-3" max="8" step="0.1"></label>
+          <label>Government spending, % of GDP <output data-bind="sim-ge">—</output>
+            <input type="range" id="s-sge" min="5" max="40" step="0.1"></label>
+          <label>Health share of government spending <output data-bind="sim-hs">—</output>
+            <input type="range" id="s-shs" min="1" max="25" step="0.1"></label>
+          <label>Target year
+            <select id="s-sy"><option value="2028">2028</option><option value="2030">2030</option><option value="2035">2035</option></select></label>
+          <div class="btns presets" role="group" aria-label="Scenarios">
+            <button type="button" class="btn btn-sm" data-preset="current">Current policy</button>
+            <button type="button" class="btn btn-sm" data-preset="abuja">Abuja 15%</button>
+            <button type="button" class="btn btn-sm" data-preset="revenue">Budget +5 pts of GDP</button>
+            <button type="button" class="btn btn-sm" data-preset="both">Both</button>
+          </div>
+        </div>
+        <div class="sim-out">
+          <div class="tiles">
+            <div class="tile"><span class="k">Per person in <span data-bind="sim-y">—</span></span><span class="v" data-bind="sim-pc">—</span><span class="s">current trend <span data-bind="sim-pc-base">—</span></span></div>
+            <div class="tile"><span class="k">Share of GDP in <span data-bind="sim-y">—</span></span><span class="v" data-bind="sim-gdp">—</span><span class="s">benchmark 5%</span></div>
+            <div class="tile"><span class="k">Extra public money in <span data-bind="sim-y">—</span></span><span class="v" data-bind="sim-extra">—</span><span class="s">vs current trend, per year</span></div>
+            <div class="tile"><span class="k">Reaches today’s peer median</span><span class="v" data-bind="sim-reach">—</span><span class="s">current trend: <span data-bind="sim-reach-base">—</span></span></div>
+          </div>
+          <div class="legend">
+            <span><i class="sw" style="background:var(--c-drc)"></i>Scenario</span>
+            <span><i class="sw" style="background:var(--c-muted)"></i>Current trend (growth continues, budget shares unchanged)</span>
+            <span><i class="sw" style="background:var(--c-peer)"></i>Peer median today</span>
+          </div>
+          <div class="chart chart-sim" id="sim-chart"></div>
+        </div>
+      </div>
+      <p class="note">Constant <span data-bind="const-year">2023</span> US$. Population grows at its rate over the last decade. The peer median is held at today’s level, although peers will also grow, so the dates are optimistic. This is an illustration of fiscal space, not a forecast.</p>
+    </section>
+
     <section class="card" id="trend-card">
       <h2>DRC against the peer range, <span data-bind="span-all">2010–2023</span></h2>
       <p class="sub"><span data-bind="trend-title">—</span>. The band is the middle half of peers (25th to 75th percentile); DRC is not counted among its peers.</p>
@@ -81,6 +140,7 @@
       </div>
       <div class="chart" id="trend"></div>
       <p class="note" data-bind="thin">—</p>
+      <p class="note" data-bind="dq">—</p>
     </section>
 
     <div class="grid">
@@ -159,6 +219,9 @@
         <button type="button" class="btn" data-dl="income">Income comparison</button>
         <button type="button" class="btn" data-dl="mix">Financing mix</button>
         <button type="button" class="btn" data-dl="change">Change since pre-COVID</button>
+        <button type="button" class="btn" data-dl="targets">Distance to targets</button>
+        <button type="button" class="btn" data-dl="simulation">Simulator scenario</button>
+        <button type="button" class="btn" data-dl="findings">Findings</button>
       </div>
     </section>
 
@@ -176,6 +239,9 @@
         <li><b>Income trend:</b> a least-squares fit across all countries in the data, on each country’s median for the window. Per-person indicators are fitted on logs of both axes; shares on the log of GDP per person only.</li>
         <li><b>Documented years only</b> keeps country-years that WHO’s metadata marks as documented or partially documented. Peer counts become thin after 2020, with none for SADC in 2022–2023, so the default uses all years.</li>
         <li><b>Cleaning:</b> where the health share of government spending repeats exactly for four or more years (carried forward by WHO), those years are treated as missing. This applies to DRC for 2000–2010. A missing external share is treated as 0.</li>
+        <li><b>Targets:</b> Abuja Declaration (2001): 15% of government spending on health. Government health spending of at least 5% of GDP (Chatham House 2014; McIntyre, Meheus and Røttingen 2017). Out-of-pocket payments below 15–20% of health spending, the level below which catastrophic spending tends to be rare (WHO World Health Report 2010). These are benchmarks for discussion, not legal obligations.</li>
+        <li><b>Derived indicators:</b> government health spending as % of GDP = health spending % of GDP × government share of health spending; government spending (all sectors) as % of GDP = that figure ÷ health share of government spending. Both are exact identities in GHED.</li>
+        <li><b>Simulator:</b> government health spending per person = GDP per person × government spending/GDP × health share, calibrated on DRC’s latest actual value. Budget shares move linearly from today’s level to the chosen level by the target year.</li>
         <li><b>Funding gap:</b> (peer median − DRC), in government health spending per person, multiplied by DRC’s 2023 population. This is an illustration, not a costed target.</li>
       </ul>
     </details>
