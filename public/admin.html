@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Data admin | DHIE health financing</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23D9480F'/><path d='M8 22V12M14 22V8M20 22v-6M26 22V14' stroke='white' stroke-width='3' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <div class="brand"><span class="logo" aria-hidden="true"></span><span>DHIE · Data admin</span></div>
+    <nav aria-label="Admin"><a href="./">View the public site</a><span class="who" id="who" hidden></span><button type="button" class="btn btn-sm" id="signout" hidden>Sign out</button></nav>
+  </div>
+</header>
+
+<main class="wrap admin">
+  <div class="banner warn" id="cfg-missing" hidden>The site is not connected to a database yet: <code>assets/config.js</code> has no Supabase address.</div>
+
+  <!-- Signed out -->
+  <section class="card narrow" id="signin" hidden>
+    <h1>Sign in</h1>
+    <p class="sub">Enter your email address. We’ll send you a sign-in link; open it on this device.</p>
+    <form id="signin-form" class="stack">
+      <label>Email<input type="email" id="email" required autocomplete="email" placeholder="you@example.org"></label>
+      <button type="submit" class="btn btn-primary">Send sign-in link</button>
+    </form>
+    <p class="status" id="signin-msg" role="status" aria-live="polite"></p>
+  </section>
+
+  <!-- Signed in, not on the team -->
+  <section class="card narrow" id="noaccess" hidden>
+    <h1>No access yet</h1>
+    <p>You’re signed in as <b data-bind="me">—</b>, but this address isn’t on the data team. Ask the owner to add it, then reload this page.</p>
+  </section>
+
+  <!-- Team member -->
+  <div id="app" hidden>
+    <section class="intro">
+      <h1>Health financing data</h1>
+      <p class="lede">Upload a new WHO GHED release, check it, save it as a draft, preview it, then publish. Publishing replaces the data on the public site immediately; earlier versions stay available for rollback.</p>
+    </section>
+
+    <section class="card" id="current">
+      <h2>Live on the public site</h2>
+      <div id="current-body" class="sub">Loading…</div>
+    </section>
+
+    <section class="card" id="upload">
+      <h2>Upload a new dataset</h2>
+      <p class="sub">Use the full Excel export from <a href="https://apps.who.int/nha/database" target="_blank" rel="noopener">apps.who.int/nha/database</a> (the file with Data, Metadata and Version sheets), or a panel CSV produced by this site or <code>scripts/build_data.py</code>. The file is processed in your browser; only the resulting table (about 600 rows) is sent to the database.</p>
+      <form id="upload-form" class="stack">
+        <label>File<input type="file" id="file" accept=".xlsx,.csv" required></label>
+        <div class="progress" id="progress" hidden><div class="bar"><span id="bar"></span></div><span class="status" id="stage"></span></div>
+      </form>
+      <div id="result" hidden>
+        <h3>Validation <span class="badge" id="val-badge"></span></h3>
+        <ul class="checks" id="checks"></ul>
+        <ul class="log" id="log"></ul>
+        <form id="save-form" class="stack">
+          <label>Name for this version<input type="text" id="label" required maxlength="200"></label>
+          <label>Notes (optional)<textarea id="notes" rows="2" maxlength="2000" placeholder="What changed, who checked it…"></textarea></label>
+          <div class="btns"><button type="submit" class="btn btn-primary" id="save">Save as draft</button><button type="button" class="btn" id="discard">Discard</button></div>
+          <p class="status" id="save-msg" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+
+    <section class="card" id="versions">
+      <h2>Versions</h2>
+      <p class="sub">Drafts can be previewed by the team only. Only owners can publish, restore an earlier version or delete.</p>
+      <div class="tablewrap"><table class="tbl tbl-left">
+        <thead><tr><th scope="col">Status</th><th scope="col">Version</th><th scope="col">Data</th><th scope="col">Checks</th><th scope="col">Uploaded</th><th scope="col">Published</th><th scope="col">Actions</th></tr></thead>
+        <tbody id="ds-body"></tbody>
+      </table></div>
+      <p class="status" id="ds-msg" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="card owner-only" id="team" hidden>
+      <h2>Team</h2>
+      <p class="sub">Editors can upload and preview drafts. Owners can also publish, roll back and manage the team. People sign in with the email address you add here.</p>
+      <form id="team-form" class="row">
+        <label>Email<input type="email" id="t-email" required placeholder="colleague@example.org"></label>
+        <label>Role<select id="t-role"><option value="editor">Editor</option><option value="owner">Owner</option></select></label>
+        <button type="submit" class="btn btn-primary">Add</button>
+      </form>
+      <p class="status" id="team-msg" role="status" aria-live="polite"></p>
+      <div class="tablewrap"><table class="tbl tbl-left"><thead><tr><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Added</th><th scope="col"></th></tr></thead><tbody id="team-body"></tbody></table></div>
+    </section>
+
+    <section class="card" id="activity">
+      <h2>Recent activity</h2>
+      <ul class="log" id="audit"></ul>
+    </section>
+  </div>
+</main>
+
+<script src="assets/config.js"></script>
+<script src="assets/supabase.min.js"></script>
+<script src="assets/fflate.min.js"></script>
+<script src="assets/ingest-core.js"></script>
+<script src="assets/admin.js"></script>
+</body>
+</html>

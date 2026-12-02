@@ -1,4 +1,4 @@
-code,location,year,pop,che_gdp,che_usd2023_pc,gghed_usd2023_pc,gghed_gge,gghed_che,oops_che,ext_che,gdp_usd2023_pc,pvtd_che,documented,sadc,eac,eccas,lic,fcs
+code,location,year,pop,che_gdp,che_pc_const,gghed_pc_const,gghed_gge,gghed_che,oops_che,ext_che,gdp_pc_const,pvtd_che,documented,sadc,eac,eccas,lic,fcs
 AGO,Angola,2010,23294.825,2.364,89.206,55.411,4.25,62.116,19.344,3.246,3773.931,34.637,0,1,0,1,0,0
 AGO,Angola,2011,24218.351,2.356,88.578,57.361,4.581,64.757,17.994,2.861,3760.303,32.382,0,1,0,1,0,0
 AGO,Angola,2012,25177.394,2.137,83.859,54.722,4.202,65.255,17.619,2.175,3924.542,32.57,0,1,0,1,0,0

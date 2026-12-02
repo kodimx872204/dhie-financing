@@ -5,17 +5,21 @@
   'use strict';
 
   // ---------- Configuration ----------
-  const DEF = { group: 'lic', ind: 'gghed_usd2023_pc', years: 'all', win: '2019-2023', country: '' };
+  const CFG = window.DHIE_CONFIG || {};
+  // Years and price base come from the loaded dataset; these are only placeholders until it loads.
+  const Y = { first: 2010, last: 2023, constant: 2023, prelim: null };
+  const windows = () => [`${Y.last - 4}-${Y.last}`, `${Y.last - 8}-${Y.last - 4}`, `${Y.first}-${Y.first + 4}`, `${Y.first}-${Y.last}`];
+  const DEF = { group: 'lic', ind: 'gghed_pc_const', years: 'all', win: '2019-2023', country: '', preview: '' };
   const ALLOWED = {
     group: ['lic', 'eac', 'sadc', 'eccas', 'fcs'],
-    ind: ['gghed_usd2023_pc', 'che_usd2023_pc', 'che_gdp', 'gghed_gge', 'gghed_che', 'oops_che', 'ext_che'],
-    years: ['all', 'doc'],
-    win: ['2019-2023', '2015-2019', '2010-2014', '2010-2023']
+    ind: ['gghed_pc_const', 'che_pc_const', 'che_gdp', 'gghed_gge', 'gghed_che', 'oops_che', 'ext_che'],
+    years: ['all', 'doc']
   };
+  const LEGACY_IND = { gghed_usd2023_pc: 'gghed_pc_const', che_usd2023_pc: 'che_pc_const' }; // links made before v2
   const GROUPS = { lic: 'low-income Africa', eac: 'EAC', sadc: 'SADC', eccas: 'ECCAS', fcs: 'fragile and conflict-affected' };
   const IND = [
-    { key: 'gghed_usd2023_pc', label: 'Government health spending per person (2023 US$)', usd: true, better: 'up' },
-    { key: 'che_usd2023_pc', label: 'Health spending per person (2023 US$)', usd: true, better: 'up' },
+    { key: 'gghed_pc_const', label: 'Government health spending per person (constant US$)', usd: true, better: 'up' },
+    { key: 'che_pc_const', label: 'Health spending per person (constant US$)', usd: true, better: 'up' },
     { key: 'che_gdp', label: 'Health spending, % of GDP', better: 'up' },
     { key: 'gghed_gge', label: 'Health share of government spending (%)', better: 'up' },
     { key: 'gghed_che', label: 'Government share of health spending (%)', better: 'up' },
@@ -23,7 +27,8 @@
     { key: 'ext_che', label: 'External share of health spending (%)', better: null }
   ];
   const KEYS = IND.map((i) => i.key);
-  const HEADLINE = 'gghed_usd2023_pc';
+  const HEADLINE = 'gghed_pc_const';
+  const setConstLabels = () => { for (const i of IND) if (i.usd) i.label = i.label.replace(/\((constant|\d{4}) US\$\)/, `(${Y.constant} US$)`); };
 
   // ---------- Helpers ----------
   const $ = (s, r = document) => r.querySelector(s);
@@ -41,14 +46,17 @@
   function readState() {
     const u = new URLSearchParams(location.search), s = Object.assign({}, DEF);
     for (const k of Object.keys(DEF)) {
-      const v = u.get(k);
+      let v = u.get(k);
       if (v == null) continue;
+      if (k === 'ind' && LEGACY_IND[v]) v = LEGACY_IND[v];
       if (k === 'country') { if (/^[A-Z]{3}$/.test(v)) s.country = v; }
+      else if (k === 'preview') { if (/^[0-9a-f-]{36}$/i.test(v)) s.preview = v; }
+      else if (k === 'win') { if (windows().includes(v)) s.win = v; }
       else if (ALLOWED[k].includes(v)) s[k] = v;
     }
     return s;
   }
-  let state = readState();
+  let state = Object.assign({}, DEF);
   function writeState() {
     const u = new URLSearchParams();
     for (const k of Object.keys(DEF)) if (state[k] !== DEF[k]) u.set(k, state[k]);
@@ -64,7 +72,7 @@
   const calc = {
     series(panel, p) {
       const out = [], val = (r) => num(r[p.ind]);
-      for (let y = 2010; y <= 2023; y++) {
+      for (let y = Y.first; y <= Y.last; y++) {
         const yr = panel.filter((r) => +r.year === y && keep(p)(r));
         const drc = yr.find((r) => r.code === 'COD');
         const cmp = p.country ? yr.find((r) => r.code === p.country) : null;
@@ -83,7 +91,7 @@
         const peers = [...byC].filter(([c, rows]) => c !== 'COD' && +rows[0][p.group] === 1).map(([, rows]) => med(rows, k)).filter((x) => x != null).sort(d3.ascending);
         const m = peers.length ? d3.quantile(peers, 0.5) : null;
         const rank = drc == null ? null : 1 + peers.filter((x) => x > drc).length;
-        const gap = (k.endsWith('_pc') && drc != null && m != null && drcPop) ? Math.round((m - drc) * (+drcPop.pop) / 1000) : null;
+        const gap = (k.endsWith('_pc_const') && drc != null && m != null && drcPop) ? Math.round((m - drc) * (+drcPop.pop) / 1000) : null;
         return { indicator: k, drc: r1(drc), cmp: r1(cmp), median: r1(m), p25: q(peers, 0.25), p75: q(peers, 0.75),
           rank, of: peers.length + (drc == null ? 0 : 1), pct_of_median: (drc != null && m) ? Math.round(drc / m * 100) : null, gap_musd: gap };
       });
@@ -99,10 +107,10 @@
       const [a, b] = span(p);
       return [...d3.group(panel.filter(inWin(p, a, b)), (r) => r.code)].map(([code, rs]) => ({ code, location: rs[0].location,
         role: code === 'COD' ? 'drc' : (code === p.country ? 'cmp' : (+rs[0][p.group] === 1 ? 'peer' : 'other')),
-        gdp_pc: r1(med(rs, 'gdp_usd2023_pc')), value: r1(med(rs, p.ind)) })).filter((d) => d.gdp_pc != null && d.value != null);
+        gdp_pc: r1(med(rs, 'gdp_pc_const')), value: r1(med(rs, p.ind)) })).filter((d) => d.gdp_pc != null && d.value != null);
     },
     incomeFit(income, p) {
-      const logy = p.ind.endsWith('_pc');
+      const logy = p.ind.endsWith('_pc_const');
       const pts = income.filter((d) => d.gdp_pc > 0 && (!logy || d.value > 0)).map((d) => [Math.log(d.gdp_pc), logy ? Math.log(d.value) : d.value]);
       if (pts.length < 5) return null;
       const mx = d3.mean(pts, (d) => d[0]), my = d3.mean(pts, (d) => d[1]);
@@ -129,7 +137,7 @@
     },
     change(panel, p) {
       const pre = d3.group(panel.filter(inWin(p, 2017, 2019)), (r) => r.code);
-      const post = d3.group(panel.filter(inWin(p, 2021, 2023)), (r) => r.code);
+      const post = d3.group(panel.filter(inWin(p, Y.last - 2, Y.last)), (r) => r.code);
       const chg = (c, k) => { if (!pre.has(c) || !post.has(c)) return null; const a = med(pre.get(c), k), b = med(post.get(c), k); return a == null || b == null ? null : b - a; };
       const codes = [...new Set(panel.filter((r) => r.code !== 'COD' && +r[p.group] === 1).map((r) => r.code))];
       return KEYS.map((k) => { const pc = codes.map((c) => chg(c, k)).filter((x) => x != null);
@@ -170,15 +178,15 @@
     const y = d3.scaleLinear([0, (d3.max(vals) || 1) * 1.08], [0, 0]).nice();
     const tf = ind(key).usd ? (v) => '$' + d3.format(',')(v) : (v) => v + '%';
     const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
-      .attr('aria-label', ind(key).label + ': DRC compared with the peer median and middle 50% of peers, 2010 to 2023');
+      .attr('aria-label', ind(key).label + `: DRC compared with the peer median and middle 50% of peers, ${Y.first} to ${Y.last}`);
     const ticks = y.ticks(5), ml = d3.max(ticks, (t) => textWidth(svg, tf(t))) || 0;
     const m = { t: 10, r: 18, b: 26, l: Math.ceil(ml) + 12 };
     y.range([H - m.b, m.t]);
-    const x = d3.scaleLinear([2010, 2023], [m.l, W - m.r]);
+    const x = d3.scaleLinear([Y.first, Y.last], [m.l, W - m.r]);
     const C = { drc: css('--c-drc'), peer: css('--c-peer'), cmp: css('--c-cmp'), grid: css('--grid'), bg: css('--panel'), axis: css('--axis') };
     svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y).attr('y2', y).attr('stroke', C.grid);
     svg.append('g').selectAll('text').data(ticks).join('text').attr('x', m.l - 8).attr('y', y).attr('dy', '0.32em').attr('text-anchor', 'end').text(tf);
-    const xt = W < 480 ? [2010, 2014, 2018, 2023] : d3.range(2010, 2024, 2);
+    const xt = W < 480 ? [Y.first, Math.round((2 * Y.first + Y.last) / 3), Math.round((Y.first + 2 * Y.last) / 3), Y.last] : d3.range(Y.first, Y.last + 1, 2);
     svg.append('g').selectAll('text').data(xt).join('text').attr('x', x).attr('y', H - 6).attr('text-anchor', 'middle').text((d) => d);
     svg.append('path').datum(data.filter((d) => d.p25 != null && d.n >= 2)).attr('fill', C.peer).attr('opacity', 0.18)
       .attr('d', d3.area().x((d) => x(d.year)).y0((d) => y(d.p25)).y1((d) => y(d.p75)));
@@ -224,7 +232,7 @@
 
   function drawIncome(el, rows, fit, p) {
     el.replaceChildren();
-    const key = p.ind, logy = key.endsWith('_pc'), data = rows.filter((d) => d.gdp_pc > 0 && (!logy || d.value > 0));
+    const key = p.ind, logy = key.endsWith('_pc_const'), data = rows.filter((d) => d.gdp_pc > 0 && (!logy || d.value > 0));
     if (!data.length) { el.textContent = 'No data for this selection.'; return; }
     const W = el.clientWidth || 500, H = Math.max(240, Math.min(340, W * 0.62));
     const x = d3.scaleLog(d3.extent(data, (d) => d.gdp_pc), [0, 0]).nice();
@@ -362,7 +370,7 @@
     for (const k of ['group', 'ind', 'years', 'win', 'country']) {
       $('#f-' + k).addEventListener('change', (e) => { state[k] = e.target.value; update(); });
     }
-    $('#f-reset').addEventListener('click', () => { state = Object.assign({}, DEF); update(); });
+    $('#f-reset').addEventListener('click', () => { state = Object.assign({}, DEF, { preview: state.preview }); update(); });
     $('#f-share').addEventListener('click', async () => {
       const msg = $('#share-msg');
       try { await navigator.clipboard.writeText(location.href); msg.textContent = 'Link to this view copied.'; }
@@ -393,29 +401,97 @@
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
-  // ---------- Boot ----------
-  async function boot() {
+  // ---------- Data loading ----------
+  // 1) the published dataset from Supabase, 2) a draft preview for signed-in team members,
+  // 3) the static copy shipped with the site if the database cannot be reached.
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+  function sessionToken() {
     try {
-      const [csv, meta] = await Promise.all([
-        fetch('data/drc_peers_panel.csv', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }),
-        fetch('data/meta.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : {}).catch(() => ({}))
-      ]);
-      PANEL = d3.csvParse(csv);
-      META = meta;
-    } catch (e) {
-      $('#loading').hidden = true; $('#load-error').hidden = false; console.error(e); return;
+      const ref = new URL(CFG.supabaseUrl).hostname.split('.')[0];
+      const raw = localStorage.getItem(`sb-${ref}-auth-token`);
+      const s = raw && JSON.parse(raw);
+      return s && s.access_token && s.expires_at * 1000 > Date.now() ? s.access_token : null;
+    } catch { return null; }
+  }
+  async function rpc(name, body, token) {
+    const r = await withTimeout(fetch(`${CFG.supabaseUrl}/rest/v1/rpc/${name}`, {
+      method: 'POST', cache: 'no-store',
+      headers: Object.assign({ apikey: CFG.supabaseAnonKey, 'Content-Type': 'application/json' }, token ? { Authorization: `Bearer ${token}` } : {}),
+      body: JSON.stringify(body || {})
+    }), 10000);
+    if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+    return r.json();
+  }
+  async function loadStatic() {
+    const [csv, meta] = await Promise.all([
+      fetch('data/drc_peers_panel.csv', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }),
+      fetch('data/meta.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : {}).catch(() => ({}))
+    ]);
+    return { rows: d3.csvParse(csv), meta, source: 'static' };
+  }
+  async function loadData() {
+    if (CFG.supabaseUrl && CFG.supabaseAnonKey) {
+      if (state.preview) {
+        const token = sessionToken();
+        if (!token) return { error: 'Sign in on the admin page to preview a draft.', fallback: true };
+        try { const d = await rpc('get_dataset', { p_id: state.preview }, token); if (d && d.rows && d.rows.length) return Object.assign(d, { source: 'preview' }); }
+        catch (e) { console.warn(e); }
+        return { error: 'This draft could not be opened. It may have been deleted, or your account is not on the team.', fallback: true };
+      }
+      try { const d = await rpc('get_published_dataset'); if (d && d.rows && d.rows.length) return Object.assign(d, { source: 'live' }); }
+      catch (e) { console.warn('Database unavailable, using the static copy.', e); }
     }
+    return loadStatic();
+  }
+
+  // ---------- Boot ----------
+  function applyYears(meta) {
+    Y.first = +meta.first_year || 2010; Y.last = +meta.last_year || 2023;
+    Y.constant = +meta.constant_year || 2023; Y.prelim = meta.preliminary_year ? +meta.preliminary_year : null;
+    DEF.win = windows()[0];
+    setConstLabels();
+    const sel = $('#f-win'); sel.replaceChildren(...windows().map((w) => new Option(w.replace('-', '–'), w)));
+    $$('#f-ind option').forEach((o) => { const i = IND.find((x) => x.key === o.value); if (i) o.textContent = i.label; });
+    const yy = (y) => String(y).slice(2);
+    bind('span-all', `${Y.first}–${Y.last}`);
+    bind('const-year', String(Y.constant));
+    bind('post-span', `${Y.last - 2}–${Y.last}`); bind('post-short', `${Y.last - 2}–${yy(Y.last)}`);
+    bind('prelim-note', Y.prelim ? `${Y.prelim} is preliminary and left out.` : '');
+  }
+
+  async function boot() {
+    state = readState(); // before years are known: window is re-validated below
+    let data;
+    try { data = await loadData(); if (data.fallback) { const msg = data.error; data = await loadStatic(); data.notice = msg; } }
+    catch (e) { $('#loading').hidden = true; $('#load-error').hidden = false; console.error(e); return; }
+    PANEL = data.rows.map((r) => {
+      // static CSVs from before v2 used *_usdYYYY_pc names
+      for (const k of Object.keys(r)) { const m = /^(che|gghed|gdp)_usd\d{4}_pc$/.exec(k); if (m) { r[m[1] + '_pc_const'] = r[k]; delete r[k]; } }
+      return r;
+    });
+    META = data.meta || {};
+    applyYears(META);
+    state = readState();
+    const banner = $('#banner');
+    if (data.source === 'preview') {
+      banner.hidden = false; banner.className = 'banner preview';
+      banner.textContent = `Preview of “${META.label}” (${META.status}). Only team members can see this. `;
+      const a = document.createElement('a'); a.href = location.pathname; a.textContent = 'Back to the published version'; banner.appendChild(a);
+    } else if (data.notice) { banner.hidden = false; banner.className = 'banner warn'; banner.textContent = data.notice + ' Showing the published version instead.'; state.preview = ''; }
     const sel = $('#f-country');
     [...new Map(PANEL.filter((r) => r.code !== 'COD').map((r) => [r.code, r.location]))].sort((a, b) => a[1].localeCompare(b[1]))
       .forEach(([c, n]) => sel.appendChild(new Option(n, c)));
     if (state.country && !PANEL.some((r) => r.code === state.country)) state.country = '';
-    bind('release', META.release || 'see data/meta.json'); bind('built', META.built || '—');
+    const when = META.published_at ? new Date(META.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : (META.built || '—');
+    bind('release', META.release || 'WHO GHED');
+    bind('built', when);
+    bind('source', data.source === 'live' ? 'database, published' : data.source === 'preview' ? 'database, draft preview' : 'static copy, updated');
     $('#loading').hidden = true; $('#content').hidden = false;
     bindControls();
     update();
   }
 
   // Expose calculations for tests (no effect on the page).
-  window.DHIE = { calc, DEF };
+  window.DHIE = { calc, DEF, Y };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

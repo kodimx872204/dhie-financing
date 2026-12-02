@@ -102,6 +102,13 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--c-peer); out
 .tip .h { font-weight: 600; margin-bottom: 2px; }
 .tip .k { color: var(--muted); }
 
+
+.banner { padding: 10px 14px; border-radius: 8px; font-size: 14px; margin: 0 0 16px; border: 1px solid var(--line); }
+.banner.preview { background: color-mix(in srgb, var(--c-peer) 12%, var(--panel)); border-color: var(--c-peer); }
+.banner.warn { background: color-mix(in srgb, var(--c-oop) 12%, var(--panel)); border-color: var(--c-oop); }
+.banner a { color: inherit; font-weight: 600; }
+.foot-in { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.foot a { color: var(--muted); }
 .foot { border-top: 1px solid var(--line); padding: 18px 0 30px; font-size: 12px; color: var(--muted); }
 
 @media print {

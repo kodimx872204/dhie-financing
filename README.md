@@ -2,7 +2,57 @@
 
 A standalone web app that benchmarks the Democratic Republic of the Congo's health financing against African peer groups, using the WHO Global Health Expenditure Database (GHED). Part of the DRC Health Intelligence Engine (DHIE).
 
-It is a static site: plain HTML, CSS and JavaScript, with d3 bundled locally. It needs no server code, no database, no build step and no external network calls. Any static host can serve it.
+The front end is a static site: plain HTML, CSS and JavaScript, with libraries bundled locally and no build step. Data comes from a **Supabase** database (Postgres), managed through an **admin page** where the team uploads, checks, previews, publishes and rolls back versions of the data. If the database can't be reached, the site falls back to the copy of the data shipped in `public/data/`.
+
+## How the data flows
+
+```
+WHO GHED Excel ─► admin.html (processed in the browser, validated)
+                       │  save as draft (editors and owners)
+                       ▼
+                 Supabase: datasets + panel_rows (versioned)
+                       │  publish / restore (owners only)
+                       ▼
+                 index.html reads the published version
+                 (falls back to public/data/ if the database is down)
+```
+
+## Admin page: `/admin.html`
+
+- **Sign in** with an email link. No passwords.
+- **Upload** the full GHED Excel export (or a panel CSV). The file is processed in your browser in a few seconds, using the same cleaning rules as `scripts/build_data.py`. Only the resulting table (~600 rows) goes to the database.
+- **Validation report** before saving:
+  - checks: DRC present, 41 countries, continuous years, financing shares add to 100%, no negative values, shares within range
+  - a comparison of the headline figure with the published version
+  - a file that fails a check cannot be saved.
+- **Versions:** each upload is a draft. Team members can **preview** a draft on the real site (`/?preview=<id>`); the public can't see it.
+- **Publish / Restore** (owners): switches the public site instantly. The previous version is archived and can be restored with one click.
+- **Team** (owners): add or remove editors and owners by email.
+- **Recent activity:** who uploaded, published, restored or changed the team, and when.
+
+### Roles
+
+| | Visitor | Editor | Owner |
+|---|---|---|---|
+| See the published data | ✓ | ✓ | ✓ |
+| Upload drafts, preview drafts | | ✓ | ✓ |
+| Delete own drafts | | ✓ | ✓ |
+| Publish, restore, delete any version | | | ✓ |
+| Manage the team | | | ✓ |
+
+These rules are enforced **in the database** with row-level security and owner-only functions, not just by hiding buttons. See `supabase/migrations/`.
+
+## Backend setup (already done for the production project)
+
+1. Create a Supabase project. Apply the SQL files in `supabase/migrations/` in order (SQL editor, or `supabase db push`).
+2. Put the project URL and publishable key in `public/assets/config.js`. The publishable key is meant to be public; security comes from row-level security.
+3. In Supabase, go to **Authentication → URL Configuration**:
+   - set **Site URL** to the site's address (e.g. `https://kodimx872204.github.io/dhie-financing/`)
+   - add `https://kodimx872204.github.io/dhie-financing/admin.html` under **Redirect URLs**.
+4. Add the first owner in the SQL editor: `insert into public.team_members (email, role) values ('you@example.org', 'owner');`
+5. Optional, recommended for a team: set up custom SMTP (**Authentication → Emails**). Supabase's built-in email service sends only a few sign-in emails per hour.
+
+If you change the Supabase project, also update the `connect-src` address in `netlify.toml`, `vercel.json` and `nginx.conf`.
 
 ## Features
 
@@ -23,14 +73,21 @@ It is a static site: plain HTML, CSS and JavaScript, with d3 bundled locally. It
 
 ```
 public/                 ← the website (deploy this folder)
-  index.html
-  assets/app.js         app logic: calculations + charts
+  index.html            public dashboard
+  admin.html            data admin (sign-in required)
+  assets/app.js         dashboard logic: data loading, calculations, charts
+  assets/admin.js       admin logic: auth, upload, versions, team
+  assets/ingest-core.js GHED Excel → panel rows + validation (browser and Node)
+  assets/ingest-worker.js  runs the ingest off the main thread
+  assets/config.js      Supabase URL + publishable key
+  assets/supabase.min.js, fflate.min.js  bundled libraries
   assets/styles.css
   assets/d3.min.js      d3 v7.9 (bundled, no CDN)
   data/drc_peers_panel.csv   41 countries × 2010–2023
   data/meta.json        release label, build date, source checksum
 scripts/build_data.py   rebuilds data/ from a GHED Excel export
-tests/calc.test.js      unit tests for the calculations (node --test)
+supabase/migrations/    database schema, security rules and functions
+tests/                  unit tests: calculations and upload processing (node --test)
 .github/workflows/deploy-pages.yml   test + deploy to GitHub Pages
 netlify.toml, vercel.json            one-click static hosting configs
 Dockerfile, nginx.conf               self-hosting (e.g. on a ministry server)
@@ -68,6 +125,10 @@ nginx serves the site with gzip, caching and security headers. Put it behind you
 
 ## Update the data when WHO publishes a new GHED release
 
+**Recommended:** sign in at `/admin.html`, upload the new Excel export, review the checks, preview, publish.
+
+**Alternative (offline copy):** the static fallback in `public/data/` can also be rebuilt with Python:
+
 1. Download the full GHED Excel export from https://apps.who.int/nha/database.
 2. Rebuild the data and run the tests:
    ```bash
@@ -83,7 +144,7 @@ The script:
 - fills missing external shares with 0;
 - flags documented years from WHO's metadata.
 
-When GHED adds a new final year, update `YEARS` in the script, the year range in `app.js`, and the window options in `index.html`.
+Years, comparison windows and the constant-price base year (e.g. 2023 US$) are read from the data, so a release that adds a year or rebases prices needs no code change.
 
 ## Methodology notes
 
@@ -100,7 +161,10 @@ npm ci
 npm test
 ```
 
-The tests cover data integrity (the financing shares add to 100%) and the headline figures: DRC $3.7 vs a $8.8 median, rank 19 of 20.
+The tests cover:
+- data integrity: the financing shares add to 100%
+- the headline figures: DRC $3.7 vs a $8.8 median, rank 19 of 20
+- the upload processor and its validation rules.
 
 ## Data licence
 

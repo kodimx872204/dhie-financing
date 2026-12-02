@@ -10,7 +10,7 @@ const panel = d3.csvParse(fs.readFileSync(new URL('data/drc_peers_panel.csv', ro
 
 // Load app.js with a minimal browser stub; it exposes window.DHIE.calc
 const stubDoc = { readyState: 'loading', addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; } };
-const ctx = { d3, document: stubDoc, location: { search: '', pathname: '/', hash: '' }, history: { replaceState() {} }, console, URLSearchParams, Math, Number, String, Object, Array, Map, Set };
+const ctx = { d3, document: stubDoc, localStorage: { getItem() { return null; } }, fetch: undefined, location: { search: '', pathname: '/', hash: '' }, history: { replaceState() {} }, console, URLSearchParams, Math, Number, String, Object, Array, Map, Set };
 ctx.window = ctx;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(new URL('assets/app.js', root), 'utf8'), ctx);
@@ -32,7 +32,7 @@ test('financing shares add to 100 (GGHE-D + PVT-D + EXT)', () => {
 });
 
 test('default headline: DRC vs low-income Africa, 2019-2023', () => {
-  const s = calc.snapshot(panel, P()).find((r) => r.indicator === 'gghed_usd2023_pc');
+  const s = calc.snapshot(panel, P()).find((r) => r.indicator === 'gghed_pc_const');
   assert.equal(s.drc, 3.7);
   assert.equal(s.median, 8.8);
   assert.equal(s.rank, 19);

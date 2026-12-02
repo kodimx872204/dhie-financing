@@ -14,7 +14,7 @@ import argparse, datetime as dt, hashlib, json, re
 from pathlib import Path
 import pandas as pd
 
-YEARS = (2010, 2023)  # 2024 is preliminary in GHED and left out
+FIRST_YEAR = 2010  # the last year is the latest non-preliminary year in the release
 GROUPS = {
     "sadc": "AGO BWA COM COD SWZ LSO MDG MWI MUS MOZ NAM SYC ZAF TZA ZMB ZWE".split(),
     "eac": "BDI COD KEN RWA SOM SSD TZA UGA".split(),
@@ -22,8 +22,9 @@ GROUPS = {
     "fcs": "COD ETH NGA SDN SSD CAF MLI NER TCD MOZ BFA SOM CMR BDI".split(),
     # "lic" is derived: WHO AFRO region x World Bank low-income (income group as published in GHED)
 }
-COLS = ["pop", "che_gdp", "che_usd2023_pc", "gghed_usd2023_pc", "gghed_gge", "gghed_che",
-        "oops_che", "ext_che", "gdp_usd2023_pc", "pvtd_che"]
+# Output columns; *_pc_const are per-person values in constant US$ of the release's base year
+COLS = ["pop", "che_gdp", "che_pc_const", "gghed_pc_const", "gghed_gge", "gghed_che",
+        "oops_che", "ext_che", "gdp_pc_const", "pvtd_che"]
 
 
 def documented_years(meta: pd.DataFrame) -> pd.DataFrame:
@@ -63,16 +64,22 @@ def main():
     sheets = pd.read_excel(src, sheet_name=None)
     data, meta = sheets["Data"], sheets["Metadata"]
     version = sheets.get("Version")
-    release = None
+    release, prelim = None, None
     if version is not None:
-        txt = " ".join(str(v) for v in version.astype(str).values.ravel())
+        txt = " ".join([str(c) for c in version.columns] + [str(v) for v in version.astype(str).values.ravel()])
         m = re.search(r"Last updated:\s*([^.]+?\d{4})", txt)
         release = m.group(1).strip() if m else None
+        p = re.search(r"Data for (\d{4}) (?:are|is) preliminary", txt, re.I)
+        prelim = int(p.group(1)) if p else None
+
+    const_year = next(int(m.group(1)) for c in data.columns if (m := re.match(r"^che_usd(\d{4})_pc$", str(c))))
+    data = data.rename(columns={f"{k}_usd{const_year}_pc": f"{k}_pc_const" for k in ("che", "gghed", "gdp")})
+    last_year = min(prelim - 1, int(data.year.max())) if prelim else int(data.year.max())
 
     # Flat-run cleaning is done on the full 2000+ series so runs starting before 2010 are caught
     full = blank_flat_runs(data[["code", "year", "gghed_gge"]], "gghed_gge")
     d = data.drop(columns=["gghed_gge"]).merge(full, on=["code", "year"])
-    d = d[d.year.between(*YEARS)]
+    d = d[d.year.between(FIRST_YEAR, last_year)]
     d["ext_che"] = d["ext_che"].fillna(0)  # missing external = none reported; CHE identity holds without it
 
     lic = d.loc[(d.region == "AFR") & (d.income == "Low"), "code"].unique().tolist()
@@ -91,9 +98,12 @@ def main():
     json.dump({
         "release": f"WHO GHED, {release}" if release else "WHO GHED",
         "built": dt.date.today().isoformat(),
-        "years": list(YEARS),
-        "countries": int(out.code.nunique()),
-        "rows": int(len(out)),
+        "constant_year": const_year,
+        "first_year": FIRST_YEAR,
+        "last_year": last_year,
+        "preliminary_year": prelim,
+        "country_count": int(out.code.nunique()),
+        "row_count": int(len(out)),
         "source_file": src.name,
         "source_sha256": hashlib.sha256(src.read_bytes()).hexdigest(),
     }, open(outdir / "meta.json", "w"), indent=2)

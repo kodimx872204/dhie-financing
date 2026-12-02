@@ -22,7 +22,7 @@
 <main id="main" class="wrap">
   <section class="intro">
     <h1>DRC health financing vs peers</h1>
-    <p class="lede">Over <span data-bind="win">—</span>, the DRC government spent <b data-bind="t-drc">—</b> per person on health (constant 2023 US$), <b data-bind="t-pct">—</b> of the <span data-bind="grp">—</span> median of <b data-bind="t-med">—</b>. It ranks <b data-bind="t-rank">—</b> of <b data-bind="t-of">—</b>, where 1 is the highest.</p>
+    <p class="lede">Over <span data-bind="win">—</span>, the DRC government spent <b data-bind="t-drc">—</b> per person on health (constant <span data-bind="const-year">2023</span> US$), <b data-bind="t-pct">—</b> of the <span data-bind="grp">—</span> median of <b data-bind="t-med">—</b>. It ranks <b data-bind="t-rank">—</b> of <b data-bind="t-of">—</b>, where 1 is the highest.</p>
   </section>
 
   <form class="controls" id="filters" aria-label="Filters">
@@ -40,8 +40,8 @@
     </label>
     <label>Indicator for the charts
       <select id="f-ind" name="ind">
-        <option value="gghed_usd2023_pc">Government health spending per person (2023 US$)</option>
-        <option value="che_usd2023_pc">Health spending per person (2023 US$)</option>
+        <option value="gghed_pc_const">Government health spending per person (constant US$)</option>
+        <option value="che_pc_const">Health spending per person (constant US$)</option>
         <option value="che_gdp">Health spending, % of GDP</option>
         <option value="gghed_gge">Health share of government spending (%)</option>
         <option value="gghed_che">Government share of health spending (%)</option>
@@ -50,12 +50,7 @@
       </select>
     </label>
     <label>Comparison window
-      <select id="f-win" name="win">
-        <option value="2019-2023">2019–2023</option>
-        <option value="2015-2019">2015–2019</option>
-        <option value="2010-2014">2010–2014</option>
-        <option value="2010-2023">2010–2023</option>
-      </select>
+      <select id="f-win" name="win"></select>
     </label>
     <label>Years
       <select id="f-years" name="years">
@@ -70,12 +65,13 @@
     <p class="status" id="share-msg" role="status" aria-live="polite"></p>
   </form>
 
+  <div class="banner" id="banner" hidden role="status"></div>
   <div class="loading" id="loading" role="status">Loading data…</div>
   <div class="error" id="load-error" hidden role="alert">The data could not be loaded. Check that <code>data/drc_peers_panel.csv</code> is deployed next to this page, then reload.</div>
 
   <div id="content" hidden>
     <section class="card" id="trend-card">
-      <h2>DRC against the peer range, 2010–2023</h2>
+      <h2>DRC against the peer range, <span data-bind="span-all">2010–2023</span></h2>
       <p class="sub"><span data-bind="trend-title">—</span>. The band is the middle half of peers (25th to 75th percentile); DRC is not counted among its peers.</p>
       <div class="legend">
         <span><i class="sw" style="background:var(--c-drc)"></i>DRC</span>
@@ -104,7 +100,7 @@
     <div class="grid">
       <section class="card" id="income-card">
         <h2>Spending for its income level</h2>
-        <p class="sub"><span data-bind="inc-title">—</span> against GDP per person (2023 US$, log scale), <span data-bind="win">—</span> medians. The dashed line is the trend across all African countries in the data (41, fewer with documented years only).</p>
+        <p class="sub"><span data-bind="inc-title">—</span> against GDP per person (<span data-bind="const-year">2023</span> US$, log scale), <span data-bind="win">—</span> medians. The dashed line is the trend across all African countries in the data (41, fewer with documented years only).</p>
         <p>At DRC’s income level the trend predicts <b data-bind="f-exp">—</b>; DRC’s actual value is <b data-bind="f-act">—</b>, or <b data-bind="f-pct">—</b> of that.</p>
         <div class="legend">
           <span><i class="sw dot" style="background:var(--c-drc)"></i>DRC</span>
@@ -142,11 +138,11 @@
 
     <section class="card" id="change-card">
       <h2>Change since before COVID-19</h2>
-      <p class="sub">Median of 2021–2023 minus median of 2017–2019. Per-person figures change in constant 2023 US$; shares change in percentage points.</p>
+      <p class="sub">Median of <span data-bind="post-span">2021–2023</span> minus median of 2017–2019. Per-person figures change in constant <span data-bind="const-year">2023</span> US$; shares change in percentage points.</p>
       <div class="tablewrap">
         <table class="tbl">
           <caption class="sr">Change from 2017–2019 to 2021–2023</caption>
-          <thead><tr><th scope="col">Indicator</th><th scope="col">DRC 2017–19</th><th scope="col">DRC 2021–23</th><th scope="col">DRC change</th><th scope="col">Peer median change</th><th scope="col">Comparison country change</th></tr></thead>
+          <thead><tr><th scope="col">Indicator</th><th scope="col">DRC 2017–19</th><th scope="col">DRC <span data-bind="post-short">2021–23</span></th><th scope="col">DRC change</th><th scope="col">Peer median change</th><th scope="col">Comparison country change</th></tr></thead>
           <tbody id="change"></tbody>
         </table>
       </div>
@@ -156,7 +152,7 @@
       <h2>Download the data as CSV</h2>
       <p class="sub">Each file reflects the filters set above. The full panel is the cleaned GHED extract behind every chart.</p>
       <div class="btns">
-        <button type="button" class="btn" data-dl="panel">Full panel (41 countries, 2010–2023)</button>
+        <button type="button" class="btn" data-dl="panel">Full panel (41 countries, <span data-bind="span-all">2010–2023</span>)</button>
         <button type="button" class="btn" data-dl="series">Trend</button>
         <button type="button" class="btn" data-dl="snapshot">Scorecard</button>
         <button type="button" class="btn" data-dl="ranking">Ranking</button>
@@ -169,7 +165,7 @@
     <details class="notes" id="notes">
       <summary>Definitions, peer groups and data notes</summary>
       <ul>
-        <li><b>Source:</b> WHO Global Health Expenditure Database, release <span data-bind="release">—</span>. Per-person figures are in constant 2023 US$. 2024 is preliminary and left out.</li>
+        <li><b>Source:</b> WHO Global Health Expenditure Database, release <span data-bind="release">—</span>. Per-person figures are in constant <span data-bind="const-year">2023</span> US$. <span data-bind="prelim-note"></span></li>
         <li><b>Government health spending</b> is domestic general government spending on health (GGHE-D), excluding donor money channelled through government. <b>External</b> is all donor funding. <b>Out-of-pocket</b> is what households pay at the point of care.</li>
         <li><b>Comparison country</b> can be any of the 40 other African countries in the data. It is shown alongside DRC and is not removed from its peer group.</li>
         <li><b>Low-income Africa:</b> WHO Africa region countries in the World Bank low-income group as of 2021 (19 peers). Somalia and Sudan are in WHO’s Eastern Mediterranean region, so they are not included.</li>
@@ -187,10 +183,11 @@
 </main>
 
 <footer class="foot">
-  <div class="wrap">Data: WHO Global Health Expenditure Database (<span data-bind="release">—</span>), processed for the DRC Health Intelligence Engine. Built <span data-bind="built">—</span>.</div>
+  <div class="wrap foot-in"><span>Data: <span data-bind="release">—</span> · source: <span data-bind="source">—</span> <span data-bind="built">—</span>. Processed for the DRC Health Intelligence Engine.</span><a href="admin.html">Admin</a></div>
 </footer>
 
 <div class="tip" id="tip" hidden></div>
+<script src="assets/config.js"></script>
 <script src="assets/d3.min.js"></script>
 <script src="assets/app.js"></script>
 </body>
