@@ -79,6 +79,11 @@ If you change the Supabase project, also update the `connect-src` address in `ne
   - updating: owners upload GHO CSV exports on the admin page, or rebuild the built-in copy with `scripts/build_outcomes.py`.
 - **Data quality on the charts:** hollow points mark years WHO estimated rather than documented.
 - **CSV downloads:** every table and chart, plus the full cleaned panel.
+- **English and French:**
+  - an EN | FR switch in the masthead; the choice is saved in the browser and in shared links (`?lang=fr`)
+  - French number formats (4,4 $, 38,0 %), French country names, and all generated findings translated
+  - strings live in `assets/i18n.js`, where every key has both languages (a test checks this)
+- **Editorial design:** serif headlines with kickers, a "Data in focus" row of key figures, findings as article-style cards, and a dark footer. Fonts (Source Serif 4, Inter; SIL Open Font License) are bundled in `assets/fonts/`.
 - **Display:** light and dark themes, responsive down to 360px, keyboard and screen-reader labels, and a print stylesheet.
 
 ## Project layout

@@ -9,10 +9,11 @@ const root = new URL('../public/', import.meta.url);
 const panel = d3.csvParse(fs.readFileSync(new URL('data/drc_peers_panel.csv', root), 'utf8'));
 
 // Load app.js with a minimal browser stub; it exposes window.DHIE.calc
-const stubDoc = { readyState: 'loading', addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; } };
-const ctx = { d3, document: stubDoc, localStorage: { getItem() { return null; } }, fetch: undefined, location: { search: '', pathname: '/', hash: '' }, history: { replaceState() {} }, console, URLSearchParams, Math, Number, String, Object, Array, Map, Set };
+const stubDoc = { documentElement: {}, readyState: 'loading', addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; } };
+const ctx = { d3, navigator: { language: 'en' }, document: stubDoc, localStorage: { getItem() { return null; } }, fetch: undefined, location: { search: '', pathname: '/', hash: '' }, history: { replaceState() {} }, console, URLSearchParams, Math, Number, String, Object, Array, Map, Set };
 ctx.window = ctx;
 vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(new URL('assets/i18n.js', root), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(new URL('assets/app.js', root), 'utf8'), ctx);
 const { calc, DEF } = ctx.DHIE;
 const P = (o = {}) => Object.assign({}, DEF, o);
@@ -155,4 +156,28 @@ test('under-5 mortality: DRC far above SDG 3.2 and peers, with a target row', ()
   assert.ok(u.median < u.drc && u.target === 25);
   const t = calc.targets(panel, P(), calc.snapshot(panel, P())).find((r) => r.indicator === 'u5mr');
   assert.ok(t && t.status !== 'met');
+});
+
+test('i18n: French labels, numbers and findings', () => {
+  const I = ctx.I18N;
+  I.setLang('fr');
+  try {
+    assert.equal(I.money(4.39, 1), '4,4\u00a0$');
+    assert.equal(I.pct(38, 1), '38,0\u00a0%');
+    assert.equal(I.num(1234.5, 1), '1\u202f234,5');
+    assert.match(I.t('ind.gghed_gge'), /Part de la santé/);
+    assert.equal(I.country('COD', 'Democratic Republic of the Congo'), 'République démocratique du Congo');
+    const R = { snapshot: snap() };
+    R.targets = calc.targets(panel, P(), R.snapshot);
+    R.sim = calc.simulate(panel, P({ sg: 1.3, sge: 17.2, shs: 4, sy: 2030 }), 8.8);
+    const f = calc.findings(R, P());
+    assert.match(f[0].title, /santé/);
+    assert.ok(!/\{\w+\}/.test(f.map((x) => x.evidence + x.action).join(' ')), 'no unfilled placeholders');
+  } finally { I.setLang('en'); }
+});
+
+test('i18n: every English key has a French translation', () => {
+  const D = ctx.I18N.dict;
+  const missing = Object.keys(D.en).filter((k) => !(k in D.fr));
+  assert.deepEqual(missing, []);
 });

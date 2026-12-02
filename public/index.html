@@ -4,303 +4,344 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DRC Health Financing vs Peers | DHIE</title>
-<meta name="description" content="Benchmark of the Democratic Republic of the Congo's health financing against African peer groups, based on the WHO Global Health Expenditure Database.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23D9480F'/><path d='M8 22V12M14 22V8M20 22v-6M26 22V14' stroke='white' stroke-width='3' stroke-linecap='round'/></svg>">
+<meta name="description" content="How the Democratic Republic of the Congo pays for health and how it compares with African peers: WHO health expenditure, coverage and mortality data. In English and French.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='4' fill='%23111'/><path d='M8 22V12M14 22V8M20 22v-6M26 22V14' stroke='%23e8590c' stroke-width='3' stroke-linecap='round'/></svg>">
+<link rel="preload" href="assets/fonts/source-serif-4-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="topbar">
-  <div class="wrap topbar-in">
-    <div class="brand"><span class="logo" aria-hidden="true"></span><span>DRC Health Intelligence Engine</span></div>
-    <nav aria-label="Sections">
-      <a href="#findings-card">Findings</a><a href="#targets-card">Targets</a><a href="#sim-card">Simulator</a><a href="#outcomes-card">Outcomes</a><a href="#trend-card">Trend</a><a href="#income-card">Income</a><a href="#scorecard">Scorecard</a><a href="#downloads">Data</a>
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+
+<header class="masthead">
+  <div class="strip">
+    <div class="wrap strip-in">
+      <span class="strip-tag" data-i18n="brand.tag">Evidence for health financing decisions</span>
+      <div class="langs" role="group" data-i18n-aria="lang.label" aria-label="Language">
+        <button type="button" class="lang" data-lang="en" lang="en">EN</button>
+        <button type="button" class="lang" data-lang="fr" lang="fr">FR</button>
+      </div>
+    </div>
+  </div>
+  <div class="wrap mast">
+    <a class="wordmark" href="./"><span class="wm-mark" aria-hidden="true"></span><span data-i18n="brand">DRC Health Intelligence Engine</span></a>
+    <nav class="sections-nav" aria-label="Sections">
+      <a href="#findings-card" data-i18n="nav.findings">Findings</a>
+      <a href="#targets-card" data-i18n="nav.targets">Targets</a>
+      <a href="#sim-card" data-i18n="nav.sim">Simulator</a>
+      <a href="#outcomes-card" data-i18n="nav.outcomes">Outcomes</a>
+      <a href="#trend-card" data-i18n="nav.trend">Trends</a>
+      <a href="#compare" data-i18n="nav.compare">Comparisons</a>
+      <a href="#downloads" data-i18n="nav.data">Data</a>
     </nav>
   </div>
 </header>
 
-<main id="main" class="wrap">
-  <section class="intro">
-    <h1>DRC health financing vs peers</h1>
-    <p class="lede">Over <span data-bind="win">—</span>, the DRC government spent <b data-bind="t-drc">—</b> per person on health (constant <span data-bind="const-year">2023</span> US$), <b data-bind="t-pct">—</b> of the <span data-bind="grp">—</span> median of <b data-bind="t-med">—</b>. It ranks <b data-bind="t-rank">—</b> of <b data-bind="t-of">—</b>, where 1 is the highest.</p>
+<main id="main">
+  <section class="hero wrap">
+    <p class="kicker" data-i18n="hero.kicker">Data focus · Health financing</p>
+    <h1 data-i18n="hero.title">How the DRC pays for health, and how it compares</h1>
+    <p class="lede" data-tpl="hero"></p>
+    <p class="byline" data-tpl="byline"></p>
   </section>
 
-  <form class="controls" id="filters" aria-label="Filters">
-    <label>Peer group
-      <select id="f-group" name="group">
-        <option value="lic">Low-income Africa</option>
-        <option value="eac">EAC</option>
-        <option value="sadc">SADC</option>
-        <option value="eccas">ECCAS</option>
-        <option value="fcs">Fragile &amp; conflict-affected (selected)</option>
-      </select>
-    </label>
-    <label>Compare with a country
-      <select id="f-country" name="country"><option value="">None</option></select>
-    </label>
-    <label>Indicator for the charts
-      <select id="f-ind" name="ind">
-        <option value="gghed_pc_const">Government health spending per person (constant US$)</option>
-        <option value="che_pc_const">Health spending per person (constant US$)</option>
-        <option value="che_gdp">Health spending, % of GDP</option>
-        <option value="gghed_gdp">Government health spending, % of GDP</option>
-        <option value="gge_gdp">Government spending (all sectors), % of GDP</option>
-        <option value="gghed_gge">Health share of government spending (%)</option>
-        <option value="gghed_che">Government share of health spending (%)</option>
-        <option value="oops_che">Out-of-pocket share of health spending (%)</option>
-        <option value="ext_che">External share of health spending (%)</option>
-      </select>
-    </label>
-    <label>Comparison window
-      <select id="f-win" name="win"></select>
-    </label>
-    <label>Years
-      <select id="f-years" name="years">
-        <option value="all">All years</option>
-        <option value="doc">Documented years only</option>
-      </select>
-    </label>
-    <div class="btns">
-      <button type="button" class="btn" id="f-reset">Reset</button>
-      <button type="button" class="btn" id="f-share">Copy link</button>
+  <section class="focus wrap" aria-labelledby="focus-h">
+    <h2 class="rule-h" id="focus-h" data-i18n="focus.title">Data in focus</h2>
+    <div class="focus-grid">
+      <div class="stat"><span class="stat-n" data-stat="gghed">—</span><p class="stat-l" data-tpl="focus.gghed"></p></div>
+      <div class="stat"><span class="stat-n" data-stat="share">—</span><p class="stat-l" data-tpl="focus.share"></p></div>
+      <div class="stat"><span class="stat-n" data-stat="u5mr">—</span><p class="stat-l" data-tpl="focus.u5mr"></p></div>
+      <div class="stat"><span class="stat-n" data-stat="oop">—</span><p class="stat-l" data-tpl="focus.oop"></p></div>
     </div>
-    <p class="status" id="share-msg" role="status" aria-live="polite"></p>
-  </form>
+  </section>
 
-  <div class="banner" id="banner" hidden role="status"></div>
-  <div class="loading" id="loading" role="status">Loading data…</div>
-  <div class="error" id="load-error" hidden role="alert">The data could not be loaded. Check that <code>data/drc_peers_panel.csv</code> is deployed next to this page, then reload.</div>
+  <div class="filterbar">
+    <form class="wrap controls" id="filters" aria-label="Filters">
+      <label><span data-i18n="f.group">Peer group</span>
+        <select id="f-group" name="group">
+          <option value="lic" data-i18n="grpopt.lic">Low-income Africa</option>
+          <option value="eac" data-i18n="grpopt.eac">EAC</option>
+          <option value="sadc" data-i18n="grpopt.sadc">SADC</option>
+          <option value="eccas" data-i18n="grpopt.eccas">ECCAS</option>
+          <option value="fcs" data-i18n="grpopt.fcs">Fragile &amp; conflict-affected (selected)</option>
+        </select>
+      </label>
+      <label><span data-i18n="f.country">Compare with a country</span>
+        <select id="f-country" name="country"><option value="" data-i18n="f.none">None</option></select>
+      </label>
+      <label class="wide"><span data-i18n="f.ind">Indicator for the charts</span>
+        <select id="f-ind" name="ind">
+          <option value="gghed_pc_const"></option><option value="che_pc_const"></option><option value="che_gdp"></option>
+          <option value="gghed_gdp"></option><option value="gge_gdp"></option><option value="gghed_gge"></option>
+          <option value="gghed_che"></option><option value="oops_che"></option><option value="ext_che"></option>
+        </select>
+      </label>
+      <label><span data-i18n="f.win">Comparison window</span><select id="f-win" name="win"></select></label>
+      <label><span data-i18n="f.years">Years</span>
+        <select id="f-years" name="years">
+          <option value="all" data-i18n="f.allyears">All years</option>
+          <option value="doc" data-i18n="f.docyears">Documented years only</option>
+        </select>
+      </label>
+      <div class="btns">
+        <button type="button" class="btn" id="f-reset" data-i18n="f.reset">Reset</button>
+        <button type="button" class="btn" id="f-share" data-i18n="f.share">Copy link</button>
+      </div>
+      <p class="status" id="share-msg" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+
+  <div class="wrap">
+    <div class="banner" id="banner" hidden role="status"></div>
+    <div class="loading" id="loading" role="status" data-i18n="loading">Loading data…</div>
+    <div class="error" id="load-error" hidden role="alert" data-i18n="loaderr"></div>
+  </div>
 
   <div id="content" hidden>
-    <section class="card" id="findings-card">
-      <h2>What this means for policy</h2>
-      <p class="sub">Generated from the data and the peer group selected above. Review before citing: these are prompts for discussion, not official recommendations.</p>
+    <section class="section wrap" id="findings-card">
+      <header class="sec-head">
+        <p class="kicker" data-i18n="sec.findings.k">Findings</p>
+        <h2 data-i18n="sec.findings.t">What this means for policy</h2>
+        <p class="dek" data-i18n="sec.findings.d"></p>
+      </header>
       <ol class="findings" id="findings"></ol>
     </section>
 
-    <section class="card" id="targets-card">
-      <h2>Distance to targets</h2>
-      <p class="sub">DRC’s latest value against policy benchmarks and the peer median. “At current pace” extends DRC’s trend over the last 10 years (growth rate for per-person figures, points per year for shares). “On track” means the benchmark is reached by <span data-bind="horizon">2030</span>.</p>
+    <section class="section wrap" id="targets-card">
+      <header class="sec-head">
+        <p class="kicker" data-i18n="sec.targets.k">Targets</p>
+        <h2 data-i18n="sec.targets.t">Distance to targets</h2>
+        <p class="dek" data-tpl="sec.targets.d"></p>
+      </header>
       <div class="tablewrap">
         <table class="tbl tbl-targets">
-          <caption class="sr">Distance to targets and trajectories</caption>
-          <thead><tr><th scope="col">Indicator</th><th scope="col">Benchmark</th><th scope="col">DRC latest</th><th scope="col">Gap</th><th scope="col">Trend</th><th scope="col">Reached at current pace</th><th scope="col">Status</th></tr></thead>
+          <thead><tr><th scope="col" data-i18n="th.indicator"></th><th scope="col" data-i18n="th.benchmark"></th><th scope="col" data-i18n="th.latest"></th><th scope="col" data-i18n="th.gap"></th><th scope="col" data-i18n="th.trend"></th><th scope="col" data-i18n="th.reached"></th><th scope="col" data-i18n="th.status"></th></tr></thead>
           <tbody id="targets"></tbody>
         </table>
       </div>
     </section>
 
-    <section class="card" id="sim-card">
-      <h2>Fiscal-space simulator</h2>
-      <p class="sub">How much could the government spend on health per person? It depends on three levers: economic growth, the size of the government budget, and the share of that budget that goes to health. Move the sliders; budget shares change gradually until the target year.</p>
-      <p class="note" data-bind="sim-base">—</p>
+    <section class="section wrap" id="sim-card">
+      <header class="sec-head">
+        <p class="kicker" data-i18n="sec.sim.k">Scenarios</p>
+        <h2 data-i18n="sec.sim.t">Fiscal-space simulator</h2>
+        <p class="dek" data-i18n="sec.sim.d"></p>
+      </header>
+      <p class="note" data-tpl="sim.base"></p>
       <div class="sim">
         <div class="sim-controls">
-          <label>Real GDP growth per person, per year <output data-bind="sim-g">—</output>
-            <input type="range" id="s-sg" min="-3" max="8" step="0.1"></label>
-          <label>Government spending, % of GDP <output data-bind="sim-ge">—</output>
-            <input type="range" id="s-sge" min="5" max="40" step="0.1"></label>
-          <label>Health share of government spending <output data-bind="sim-hs">—</output>
-            <input type="range" id="s-shs" min="1" max="25" step="0.1"></label>
-          <label>Target year
+          <label><span><span data-i18n="sim.g"></span> <output data-tpl="sim.g.v"></output></span><input type="range" id="s-sg" min="-3" max="8" step="0.1"></label>
+          <label><span><span data-i18n="sim.ge"></span> <output data-tpl="sim.ge.v"></output></span><input type="range" id="s-sge" min="5" max="40" step="0.1"></label>
+          <label><span><span data-i18n="sim.hs"></span> <output data-tpl="sim.hs.v"></output></span><input type="range" id="s-shs" min="1" max="25" step="0.1"></label>
+          <label><span data-i18n="sim.sy"></span>
             <select id="s-sy"><option value="2028">2028</option><option value="2030">2030</option><option value="2035">2035</option></select></label>
-          <div class="btns presets" role="group" aria-label="Scenarios">
-            <button type="button" class="btn btn-sm" data-preset="current">Current policy</button>
-            <button type="button" class="btn btn-sm" data-preset="abuja">Abuja 15%</button>
-            <button type="button" class="btn btn-sm" data-preset="revenue">Budget +5 pts of GDP</button>
-            <button type="button" class="btn btn-sm" data-preset="both">Both</button>
+          <div class="btns presets" role="group">
+            <button type="button" class="btn btn-sm" data-preset="current" data-i18n="sim.p.current"></button>
+            <button type="button" class="btn btn-sm" data-preset="abuja" data-i18n="sim.p.abuja"></button>
+            <button type="button" class="btn btn-sm" data-preset="revenue" data-i18n="sim.p.revenue"></button>
+            <button type="button" class="btn btn-sm" data-preset="both" data-i18n="sim.p.both"></button>
           </div>
         </div>
         <div class="sim-out">
           <div class="tiles">
-            <div class="tile"><span class="k">Per person in <span data-bind="sim-y">—</span></span><span class="v" data-bind="sim-pc">—</span><span class="s">current trend <span data-bind="sim-pc-base">—</span></span></div>
-            <div class="tile"><span class="k">Share of GDP in <span data-bind="sim-y">—</span></span><span class="v" data-bind="sim-gdp">—</span><span class="s">benchmark 5%</span></div>
-            <div class="tile"><span class="k">Extra public money in <span data-bind="sim-y">—</span></span><span class="v" data-bind="sim-extra">—</span><span class="s">vs current trend, per year</span></div>
-            <div class="tile"><span class="k">Reaches today’s peer median</span><span class="v" data-bind="sim-reach">—</span><span class="s">current trend: <span data-bind="sim-reach-base">—</span></span></div>
+            <div class="tile"><span class="k" data-tpl="sim.t.pc"></span><span class="v" data-tpl="sim.v.pc"></span><span class="s" data-tpl="sim.t.pcs"></span></div>
+            <div class="tile"><span class="k" data-tpl="sim.t.gdp"></span><span class="v" data-tpl="sim.v.gdp"></span><span class="s" data-i18n="sim.t.gdps"></span></div>
+            <div class="tile"><span class="k" data-tpl="sim.t.extra"></span><span class="v" data-tpl="sim.v.extra"></span><span class="s" data-i18n="sim.t.extras"></span></div>
+            <div class="tile"><span class="k" data-i18n="sim.t.reach"></span><span class="v" data-tpl="sim.v.reach"></span><span class="s" data-tpl="sim.t.reachs"></span></div>
           </div>
           <div class="legend">
-            <span><i class="sw" style="background:var(--c-drc)"></i>Scenario</span>
-            <span><i class="sw" style="background:var(--c-muted)"></i>Current trend (growth continues, budget shares unchanged)</span>
-            <span><i class="sw" style="background:var(--c-peer)"></i>Peer median today</span>
+            <span><i class="sw" style="background:var(--c-drc)"></i><span data-i18n="sim.lg.scen"></span></span>
+            <span><i class="sw" style="background:var(--c-muted)"></i><span data-i18n="sim.lg.base"></span></span>
+            <span><i class="sw" style="background:var(--c-peer)"></i><span data-i18n="sim.lg.peer"></span></span>
           </div>
           <div class="chart chart-sim" id="sim-chart"></div>
         </div>
       </div>
-      <p class="note">Constant <span data-bind="const-year">2023</span> US$. Population grows at its rate over the last decade. The peer median is held at today’s level, although peers will also grow, so the dates are optimistic. This is an illustration of fiscal space, not a forecast.</p>
+      <p class="note" data-tpl="sim.note"></p>
     </section>
 
-    <section class="card" id="outcomes-card" hidden>
-      <h2>Coverage and outcomes: what the spending buys</h2>
-      <p class="sub">Health service coverage, mortality and financial protection from the WHO Global Health Observatory, set against government health spending. Values are medians over <span data-bind="win">—</span>, or the latest survey for survey-based indicators.</p>
-      <div class="controls-inline">
-        <label>Outcome indicator <select id="o-ind"></select></label>
-      </div>
-      <p class="note warn-note" data-bind="o-caveat"></p>
+    <section class="section wrap" id="outcomes-card" hidden>
+      <header class="sec-head">
+        <p class="kicker" data-i18n="sec.out.k">Outcomes</p>
+        <h2 data-i18n="sec.out.t">Coverage and outcomes: what the spending buys</h2>
+        <p class="dek" data-tpl="sec.out.d"></p>
+      </header>
+      <div class="controls-inline"><label><span data-i18n="out.sel"></span> <select id="o-ind"></select></label></div>
+      <p class="note warn-note" data-tpl="o-caveat"></p>
       <div class="grid">
         <div>
-          <h3 class="h3"><span data-bind="o-short">—</span> vs government health spending per person</h3>
-          <p data-bind="o-fit"></p>
+          <h3 class="h3" data-tpl="out.h.scatter"></h3>
+          <p data-tpl="out.fit"></p>
           <div class="legend">
-            <span><i class="sw dot" style="background:var(--c-drc)"></i>DRC</span>
-            <span class="lg-cmp"><i class="sw dot" style="background:var(--c-cmp)"></i><span data-bind="cmp-name">—</span></span>
-            <span><i class="sw dot" style="background:var(--c-muted)"></i>Peer group</span>
-            <span><i class="sw dot" style="background:var(--c-faint)"></i>Other countries</span>
-            <span><i class="sw" style="background:var(--c-peer)"></i>Trend across countries</span>
+            <span><i class="sw dot" style="background:var(--c-drc)"></i><span data-i18n="drc"></span></span>
+            <span class="lg-cmp"><i class="sw dot" style="background:var(--c-cmp)"></i><span data-tpl="cmp-name"></span></span>
+            <span><i class="sw dot" style="background:var(--c-muted)"></i><span data-i18n="peerGroup"></span></span>
+            <span><i class="sw dot" style="background:var(--c-faint)"></i><span data-i18n="otherCountries"></span></span>
+            <span><i class="sw" style="background:var(--c-peer)"></i><span data-i18n="trendLine"></span></span>
           </div>
           <div class="chart" id="out-scatter"></div>
         </div>
         <div>
-          <h3 class="h3"><span data-bind="o-short">—</span>: DRC against the peer range</h3>
+          <h3 class="h3" data-tpl="out.h.trend"></h3>
           <div class="legend">
-            <span><i class="sw" style="background:var(--c-drc)"></i>DRC</span>
-            <span class="lg-cmp"><i class="sw" style="background:var(--c-cmp)"></i><span data-bind="cmp-name">—</span></span>
-            <span><i class="sw" style="background:var(--c-peer)"></i>Peer median</span>
-            <span><i class="sw band" style="background:var(--c-peer)"></i>Middle 50%</span>
+            <span><i class="sw" style="background:var(--c-drc)"></i><span data-i18n="drc"></span></span>
+            <span class="lg-cmp"><i class="sw" style="background:var(--c-cmp)"></i><span data-tpl="cmp-name"></span></span>
+            <span><i class="sw" style="background:var(--c-peer)"></i><span data-i18n="peerMedian"></span></span>
+            <span><i class="sw band" style="background:var(--c-peer)"></i><span data-i18n="middle50short"></span></span>
           </div>
           <div class="chart" id="out-trend"></div>
         </div>
       </div>
-      <h3 class="h3">Outcomes scorecard</h3>
+      <h3 class="h3" data-i18n="out.score"></h3>
       <div class="tablewrap">
         <table class="tbl">
-          <caption class="sr">DRC coverage and outcome indicators against peers</caption>
-          <thead><tr><th scope="col">Indicator</th><th scope="col">DRC</th><th scope="col">Comparison country</th><th scope="col">Peer median</th><th scope="col">Middle 50% of peers</th><th scope="col">DRC rank (1 = best)</th><th scope="col">Expected for DRC’s spending</th><th scope="col">SDG target</th></tr></thead>
+          <thead><tr><th scope="col" data-i18n="th.indicator"></th><th scope="col" data-i18n="th.drc"></th><th scope="col" data-i18n="th.cmp"></th><th scope="col" data-i18n="th.peerMed"></th><th scope="col" data-i18n="th.mid50"></th><th scope="col" data-i18n="th.rankBest"></th><th scope="col" data-i18n="th.expected"></th><th scope="col" data-i18n="th.sdg"></th></tr></thead>
           <tbody id="out-score"></tbody>
         </table>
       </div>
-      <p class="note">“Expected for DRC’s spending” is the value the cross-country trend predicts at DRC’s level of government health spending per person. Outcomes also depend on income, conflict, education and much else, so treat it as a rough reference, not a verdict. <span data-bind="o-source"></span></p>
+      <p class="note"><span data-i18n="out.note"></span> <span data-tpl="o-source"></span></p>
     </section>
 
-    <section class="card" id="trend-card">
-      <h2>DRC against the peer range, <span data-bind="span-all">2010–2023</span></h2>
-      <p class="sub"><span data-bind="trend-title">—</span>. The band is the middle half of peers (25th to 75th percentile); DRC is not counted among its peers.</p>
+    <section class="section wrap" id="trend-card">
+      <header class="sec-head">
+        <p class="kicker" data-i18n="sec.trend.k">Trends</p>
+        <h2 data-tpl="sec.trend.t"></h2>
+        <p class="dek"><span data-tpl="trend.title"></span>. <span data-i18n="trend.d"></span></p>
+      </header>
       <div class="legend">
-        <span><i class="sw" style="background:var(--c-drc)"></i>DRC</span>
-        <span class="lg-cmp"><i class="sw" style="background:var(--c-cmp)"></i><span data-bind="cmp-name">—</span></span>
-        <span><i class="sw" style="background:var(--c-peer)"></i>Peer median</span>
-        <span><i class="sw band" style="background:var(--c-peer)"></i>Middle 50% of peers</span>
+        <span><i class="sw" style="background:var(--c-drc)"></i><span data-i18n="drc"></span></span>
+        <span class="lg-cmp"><i class="sw" style="background:var(--c-cmp)"></i><span data-tpl="cmp-name"></span></span>
+        <span><i class="sw" style="background:var(--c-peer)"></i><span data-i18n="peerMedian"></span></span>
+        <span><i class="sw band" style="background:var(--c-peer)"></i><span data-i18n="middle50"></span></span>
       </div>
       <div class="chart" id="trend"></div>
-      <p class="note" data-bind="thin">—</p>
-      <p class="note" data-bind="dq">—</p>
+      <p class="note" data-tpl="thin"></p>
+      <p class="note" data-tpl="dq"></p>
     </section>
 
-    <div class="grid">
-      <section class="card" id="gap-card">
-        <h2>Funding gap to the peer median</h2>
-        <p class="sub">Government health spending per person, median of <span data-bind="win">—</span>, times DRC’s 2023 population</p>
-        <p class="gap-short">Matching the <span data-bind="grp">—</span> median would take about <span class="big">US$<span data-bind="g-gap">—</span>M</span> more government health spending a year.</p>
-        <p class="gap-none" hidden>DRC government health spending per person is at or above the <span data-bind="grp">—</span> median, so there is no gap to close.</p>
-      </section>
-      <section class="card" id="rank-card">
-        <h2>Where DRC ranks, <span data-bind="win">—</span> median</h2>
-        <p class="sub" data-bind="rank-title">—</p>
-        <div class="chart chart-sm" id="ranking"></div>
-      </section>
-    </div>
-
-    <div class="grid">
-      <section class="card" id="income-card">
-        <h2>Spending for its income level</h2>
-        <p class="sub"><span data-bind="inc-title">—</span> against GDP per person (<span data-bind="const-year">2023</span> US$, log scale), <span data-bind="win">—</span> medians. The dashed line is the trend across all African countries in the data (41, fewer with documented years only).</p>
-        <p>At DRC’s income level the trend predicts <b data-bind="f-exp">—</b>; DRC’s actual value is <b data-bind="f-act">—</b>, or <b data-bind="f-pct">—</b> of that.</p>
-        <div class="legend">
-          <span><i class="sw dot" style="background:var(--c-drc)"></i>DRC</span>
-          <span class="lg-cmp"><i class="sw dot" style="background:var(--c-cmp)"></i><span data-bind="cmp-name">—</span></span>
-          <span><i class="sw dot" style="background:var(--c-muted)"></i>Peer group</span>
-          <span><i class="sw dot" style="background:var(--c-faint)"></i>Other countries</span>
-          <span><i class="sw" style="background:var(--c-peer)"></i>Income trend</span>
+    <section class="section wrap" id="compare">
+      <header class="sec-head">
+        <p class="kicker" data-i18n="sec.cmp.k">Comparisons</p>
+      </header>
+      <div class="grid">
+        <article id="gap-card">
+          <h2 class="h2s" data-i18n="gap.t"></h2>
+          <p class="dek" data-tpl="gap.d"></p>
+          <p class="gap-short big-sentence" data-tpl="gap.short"></p>
+          <p class="gap-none" hidden data-tpl="gap.none"></p>
+        </article>
+        <article id="rank-card">
+          <h2 class="h2s" data-tpl="rank.t"></h2>
+          <p class="dek" data-tpl="rank.d"></p>
+          <div class="chart chart-sm" id="ranking"></div>
+        </article>
+      </div>
+      <div class="grid">
+        <article id="income-card">
+          <h2 class="h2s" data-i18n="inc.t"></h2>
+          <p class="dek" data-tpl="inc.d"></p>
+          <p data-tpl="inc.s"></p>
+          <div class="legend">
+            <span><i class="sw dot" style="background:var(--c-drc)"></i><span data-i18n="drc"></span></span>
+            <span class="lg-cmp"><i class="sw dot" style="background:var(--c-cmp)"></i><span data-tpl="cmp-name"></span></span>
+            <span><i class="sw dot" style="background:var(--c-muted)"></i><span data-i18n="peerGroup"></span></span>
+            <span><i class="sw dot" style="background:var(--c-faint)"></i><span data-i18n="otherCountries"></span></span>
+            <span><i class="sw" style="background:var(--c-peer)"></i><span data-i18n="incomeTrend"></span></span>
+          </div>
+          <div class="chart" id="income"></div>
+        </article>
+        <article id="mix-card">
+          <h2 class="h2s" data-tpl="mix.t"></h2>
+          <p class="dek" data-i18n="mix.d"></p>
+          <div class="legend">
+            <span><i class="sw blk" style="background:var(--c-gov)"></i><span data-i18n="mix.gov"></span></span>
+            <span><i class="sw blk" style="background:var(--c-oop)"></i><span data-i18n="mix.oop"></span></span>
+            <span><i class="sw blk" style="background:var(--c-opv)"></i><span data-i18n="mix.opvLong"></span></span>
+            <span><i class="sw blk" style="background:var(--c-ext)"></i><span data-i18n="mix.extLong"></span></span>
+          </div>
+          <div class="chart chart-sm" id="mix"></div>
+        </article>
+      </div>
+      <article id="scorecard">
+        <h2 class="h2s" data-tpl="score.t"></h2>
+        <p class="dek" data-i18n="score.d"></p>
+        <div class="tablewrap">
+          <table class="tbl">
+            <thead><tr><th scope="col" data-i18n="th.indicator"></th><th scope="col" data-i18n="th.drc"></th><th scope="col" data-i18n="th.cmp"></th><th scope="col" data-i18n="th.peerMed"></th><th scope="col" data-i18n="th.p25"></th><th scope="col" data-i18n="th.p75"></th><th scope="col" data-i18n="th.rank"></th><th scope="col" data-i18n="th.of"></th><th scope="col" data-i18n="th.range"></th></tr></thead>
+            <tbody id="score"></tbody>
+          </table>
         </div>
-        <div class="chart" id="income"></div>
-      </section>
-      <section class="card" id="mix-card">
-        <h2>Who pays for health, <span data-bind="win">—</span></h2>
-        <p class="sub">Share of current health spending by source. The peer row uses each share’s median across peers, rescaled to add to 100%.</p>
-        <div class="legend">
-          <span><i class="sw blk" style="background:var(--c-gov)"></i>Government</span>
-          <span><i class="sw blk" style="background:var(--c-oop)"></i>Out-of-pocket</span>
-          <span><i class="sw blk" style="background:var(--c-opv)"></i>Other private (insurance, NGOs, firms)</span>
-          <span><i class="sw blk" style="background:var(--c-ext)"></i>External (donors)</span>
+      </article>
+      <article id="change-card">
+        <h2 class="h2s" data-i18n="chg.t"></h2>
+        <p class="dek" data-tpl="chg.d"></p>
+        <div class="tablewrap">
+          <table class="tbl">
+            <thead><tr><th scope="col" data-i18n="th.indicator"></th><th scope="col" data-i18n="th.pre"></th><th scope="col" data-tpl="th.post"></th><th scope="col" data-i18n="th.chg"></th><th scope="col" data-i18n="th.peerChg"></th><th scope="col" data-i18n="th.cmpChg"></th></tr></thead>
+            <tbody id="change"></tbody>
+          </table>
         </div>
-        <div class="chart chart-sm" id="mix"></div>
-      </section>
-    </div>
-
-    <section class="card" id="scorecard">
-      <h2>Scorecard: all seven indicators, <span data-bind="win">—</span> median</h2>
-      <p class="sub">Green: DRC is on the better side of the peer median. Red: on the worse side. External share has no colour, as donor funding is neither good nor bad in itself.</p>
-      <div class="tablewrap">
-        <table class="tbl">
-          <caption class="sr">DRC against the peer group on seven indicators</caption>
-          <thead><tr><th scope="col">Indicator</th><th scope="col">DRC</th><th scope="col">Comparison country</th><th scope="col">Peer median</th><th scope="col">25th pct</th><th scope="col">75th pct</th><th scope="col">DRC rank</th><th scope="col">Of</th><th scope="col">DRC in the peer range</th></tr></thead>
-          <tbody id="score"></tbody>
-        </table>
-      </div>
+      </article>
     </section>
 
-    <section class="card" id="change-card">
-      <h2>Change since before COVID-19</h2>
-      <p class="sub">Median of <span data-bind="post-span">2021–2023</span> minus median of 2017–2019. Per-person figures change in constant <span data-bind="const-year">2023</span> US$; shares change in percentage points.</p>
-      <div class="tablewrap">
-        <table class="tbl">
-          <caption class="sr">Change from 2017–2019 to 2021–2023</caption>
-          <thead><tr><th scope="col">Indicator</th><th scope="col">DRC 2017–19</th><th scope="col">DRC <span data-bind="post-short">2021–23</span></th><th scope="col">DRC change</th><th scope="col">Peer median change</th><th scope="col">Comparison country change</th></tr></thead>
-          <tbody id="change"></tbody>
-        </table>
+    <section class="section wrap" id="downloads">
+      <header class="sec-head">
+        <p class="kicker" data-i18n="sec.data.k">Data</p>
+        <h2 data-i18n="dl.t">Download the data as CSV</h2>
+        <p class="dek" data-i18n="dl.d"></p>
+      </header>
+      <div class="btns dl">
+        <button type="button" class="btn" data-dl="panel" data-tpl="dl.panel"></button>
+        <button type="button" class="btn" data-dl="series" data-i18n="dl.series"></button>
+        <button type="button" class="btn" data-dl="snapshot" data-i18n="dl.snapshot"></button>
+        <button type="button" class="btn" data-dl="ranking" data-i18n="dl.ranking"></button>
+        <button type="button" class="btn" data-dl="income" data-i18n="dl.income"></button>
+        <button type="button" class="btn" data-dl="mix" data-i18n="dl.mix"></button>
+        <button type="button" class="btn" data-dl="change" data-i18n="dl.change"></button>
+        <button type="button" class="btn" data-dl="targets" data-i18n="dl.targets"></button>
+        <button type="button" class="btn" data-dl="simulation" data-i18n="dl.simulation"></button>
+        <button type="button" class="btn" data-dl="findings" data-i18n="dl.findings"></button>
+        <button type="button" class="btn" data-dl="outcomes" data-i18n="dl.outcomes"></button>
+        <button type="button" class="btn" data-dl="outcome_scatter" data-i18n="dl.outcome_scatter"></button>
       </div>
+      <details class="notes" id="notes">
+        <summary data-i18n="notes.summary">Definitions, peer groups and data notes</summary>
+        <ul id="notes-list"></ul>
+      </details>
     </section>
-
-    <section class="card" id="downloads">
-      <h2>Download the data as CSV</h2>
-      <p class="sub">Each file reflects the filters set above. The full panel is the cleaned GHED extract behind every chart.</p>
-      <div class="btns">
-        <button type="button" class="btn" data-dl="panel">Full panel (41 countries, <span data-bind="span-all">2010–2023</span>)</button>
-        <button type="button" class="btn" data-dl="series">Trend</button>
-        <button type="button" class="btn" data-dl="snapshot">Scorecard</button>
-        <button type="button" class="btn" data-dl="ranking">Ranking</button>
-        <button type="button" class="btn" data-dl="income">Income comparison</button>
-        <button type="button" class="btn" data-dl="mix">Financing mix</button>
-        <button type="button" class="btn" data-dl="change">Change since pre-COVID</button>
-        <button type="button" class="btn" data-dl="targets">Distance to targets</button>
-        <button type="button" class="btn" data-dl="simulation">Simulator scenario</button>
-        <button type="button" class="btn" data-dl="findings">Findings</button>
-        <button type="button" class="btn" data-dl="outcomes">Outcomes scorecard</button>
-        <button type="button" class="btn" data-dl="outcome_scatter">Outcome vs spending</button>
-      </div>
-    </section>
-
-    <details class="notes" id="notes">
-      <summary>Definitions, peer groups and data notes</summary>
-      <ul>
-        <li><b>Source:</b> WHO Global Health Expenditure Database, release <span data-bind="release">—</span>. Per-person figures are in constant <span data-bind="const-year">2023</span> US$. <span data-bind="prelim-note"></span></li>
-        <li><b>Government health spending</b> is domestic general government spending on health (GGHE-D), excluding donor money channelled through government. <b>External</b> is all donor funding. <b>Out-of-pocket</b> is what households pay at the point of care.</li>
-        <li><b>Comparison country</b> can be any of the 40 other African countries in the data. It is shown alongside DRC and is not removed from its peer group.</li>
-        <li><b>Low-income Africa:</b> WHO Africa region countries in the World Bank low-income group as of 2021 (19 peers). Somalia and Sudan are in WHO’s Eastern Mediterranean region, so they are not included.</li>
-        <li><b>EAC:</b> Burundi, Kenya, Rwanda, Somalia, South Sudan, Tanzania, Uganda.</li>
-        <li><b>SADC:</b> Angola, Botswana, Comoros, Eswatini, Lesotho, Madagascar, Malawi, Mauritius, Mozambique, Namibia, Seychelles, South Africa, Tanzania, Zambia, Zimbabwe. The richer members pull this median well above DRC’s level.</li>
-        <li><b>ECCAS:</b> Angola, Burundi, Cameroon, CAR, Chad, Congo, Equatorial Guinea, Gabon, Rwanda, São Tomé and Príncipe.</li>
-        <li><b>Fragile &amp; conflict-affected (selected):</b> Burkina Faso, Burundi, Cameroon, CAR, Chad, Ethiopia, Mali, Mozambique, Niger, Nigeria, Somalia, South Sudan, Sudan. This is an analyst’s selection, not an official list.</li>
-        <li><b>Income trend:</b> a least-squares fit across all countries in the data, on each country’s median for the window. Per-person indicators are fitted on logs of both axes; shares on the log of GDP per person only.</li>
-        <li><b>Documented years only</b> keeps country-years that WHO’s metadata marks as documented or partially documented. Peer counts become thin after 2020, with none for SADC in 2022–2023, so the default uses all years.</li>
-        <li><b>Cleaning:</b> where the health share of government spending repeats exactly for four or more years (carried forward by WHO), those years are treated as missing. This applies to DRC for 2000–2010. A missing external share is treated as 0.</li>
-        <li><b>Targets:</b> Abuja Declaration (2001): 15% of government spending on health. Government health spending of at least 5% of GDP (Chatham House 2014; McIntyre, Meheus and Røttingen 2017). Out-of-pocket payments below 15–20% of health spending, the level below which catastrophic spending tends to be rare (WHO World Health Report 2010). These are benchmarks for discussion, not legal obligations.</li>
-        <li><b>Derived indicators:</b> government health spending as % of GDP = health spending % of GDP × government share of health spending; government spending (all sectors) as % of GDP = that figure ÷ health share of government spending. Both are exact identities in GHED.</li>
-        <li><b>Simulator:</b> government health spending per person = GDP per person × government spending/GDP × health share, calibrated on DRC’s latest actual value. Budget shares move linearly from today’s level to the chosen level by the target year.</li>
-        <li><b>Coverage and outcomes</b> come from the WHO Global Health Observatory: UHC service coverage index (SDG 3.8.1); maternal mortality ratio (SDG 3.1.1); under-5 mortality (SDG 3.2.1, UN IGME 2025 estimates: the both-sexes rate is derived from UN IGME’s male and female estimates weighted by births, 1.03 boys per girl, which changes values by under 0.2% across plausible ratios); mortality aged 5–14; adult mortality (probability of dying between 15 and 60); population with catastrophic health spending above 10% and 25% of household budget (SDG 3.8.2, survey-based); crude death rate (shown for completeness, but mostly a reflection of age structure). Only national totals and observed years are used; WHO projections are left out. Mortality estimates are modelled and have wide uncertainty ranges.</li>
-        <li><b>SDG targets:</b> maternal mortality below 70 per 100,000 live births (SDG 3.1) and under-5 mortality of 25 per 1,000 or lower (SDG 3.2), both by 2030. The 3.1 target is a global average, so it is a demanding benchmark for an individual high-burden country.</li>
-        <li><b>Funding gap:</b> (peer median − DRC), in government health spending per person, multiplied by DRC’s 2023 population. This is an illustration, not a costed target.</li>
-      </ul>
-    </details>
   </div>
 </main>
 
-<footer class="foot">
-  <div class="wrap foot-in"><span>Data: <span data-bind="release">—</span> · source: <span data-bind="source">—</span> <span data-bind="built">—</span>. Processed for the DRC Health Intelligence Engine.</span><a href="admin.html">Admin</a></div>
+<footer class="footer">
+  <div class="wrap foot-grid">
+    <div>
+      <p class="foot-brand"><span class="wm-mark" aria-hidden="true"></span><span data-i18n="brand"></span></p>
+      <p class="foot-about" data-i18n="foot.about"></p>
+    </div>
+    <div>
+      <h2 class="foot-h" data-i18n="foot.sources"></h2>
+      <ul class="foot-links">
+        <li><a href="https://apps.who.int/nha/database" rel="noopener" data-i18n="foot.src1"></a></li>
+        <li><a href="https://www.who.int/data/gho" rel="noopener" data-i18n="foot.src2"></a></li>
+        <li><a href="https://childmortality.org/" rel="noopener" data-i18n="foot.src3"></a></li>
+      </ul>
+    </div>
+    <div>
+      <h2 class="foot-h" data-i18n="foot.sites"></h2>
+      <ul class="foot-links">
+        <li><a href="#notes" data-i18n="foot.notes"></a></li>
+        <li><a href="https://github.com/kodimx872204/dhie-financing" rel="noopener" data-i18n="foot.code"></a></li>
+        <li><a href="admin.html" data-i18n="foot.admin"></a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap foot-base" data-tpl="byline"></div>
 </footer>
 
 <div class="tip" id="tip" hidden></div>
 <script src="assets/config.js"></script>
 <script src="assets/d3.min.js"></script>
+<script src="assets/i18n.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>

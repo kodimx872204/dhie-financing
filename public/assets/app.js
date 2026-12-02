@@ -17,7 +17,9 @@
     years: ['all', 'doc']
   };
   const LEGACY_IND = { gghed_usd2023_pc: 'gghed_pc_const', che_usd2023_pc: 'che_pc_const' }; // links made before v2
-  const GROUPS = { lic: 'low-income Africa', eac: 'EAC', sadc: 'SADC', eccas: 'ECCAS', fcs: 'fragile and conflict-affected' };
+  const T = (k, v) => I18N.t(k, v);
+  const GROUPS = {};
+  for (const k of ['lic', 'eac', 'sadc', 'eccas', 'fcs']) Object.defineProperty(GROUPS, k, { get: () => T('grp.' + k), enumerable: true });
   const IND = [
     { key: 'gghed_pc_const', label: 'Government health spending per person (constant US$)', usd: true, better: 'up' },
     { key: 'che_pc_const', label: 'Health spending per person (constant US$)', usd: true, better: 'up' },
@@ -42,6 +44,10 @@
     { key: 'cdr', label: 'Crude death rate (per 1,000 population)', short: 'Crude death rate', plain: true, dp: 1, better: 'down', weak: true }
   ];
   const OUTKEYS = OUT.map((o) => o.key);
+  for (const i of IND.concat(OUT)) {
+    Object.defineProperty(i, 'label', { get: () => T('ind.' + i.key, { y: Y.constant }), configurable: true });
+    if (OUT.includes(i)) Object.defineProperty(i, 'short', { get: () => T('short.' + i.key), configurable: true });
+  }
   let OUTC = new Map(), OSRC = {}; // indicator -> code -> [{year, value, low, high}] (all years); sources
   const HEADLINE = 'gghed_pc_const';
   // Policy benchmarks drawn on charts and used for trajectories. Edit here to change them.
@@ -53,8 +59,9 @@
     u5mr: { value: 25, dir: 'down', short: 'SDG 3.2: ≤ 25', name: 'SDG 3.2: under-5 mortality of 25 per 1,000 live births or lower by 2030' }
   };
   const HORIZON = 2030; // SDG horizon used for "on track"
+  for (const k of Object.keys(TARGETS)) Object.defineProperty(TARGETS[k], 'short', { get: () => T('tgt.' + k), configurable: true });
 
-  const setConstLabels = () => { for (const i of IND) if (i.usd) i.label = i.label.replace(/\((constant|\d{4}) US\$\)/, `(${Y.constant} US$)`); };
+  const setConstLabels = () => {}; // labels come from I18N with the base year
 
   // ---------- Helpers ----------
   const $ = (s, r = document) => r.querySelector(s);
@@ -64,10 +71,13 @@
   const med = (rows, k) => { const v = rows.map((r) => num(r[k])).filter((x) => x != null); return v.length ? d3.median(v) : null; };
   const q = (v, p) => v.length ? r1(d3.quantile(v, p)) : null;
   const ind = (k) => IND.find((i) => i.key === k) || OUT.find((i) => i.key === k) || IND[0];
-  const fmtv = (v) => v == null ? '—' : d3.format(',.1f')(v);
-  const fmt = (k, v) => { if (v == null) return '—'; const d = ind(k); return d.usd ? '$' + d3.format(',.1f')(v) : d.plain ? d3.format(`,.${d.dp ?? 1}f`)(v) : d3.format(d.sparse ? '.2~f' : '.1f')(v) + '%'; };
-  const tickf = (k) => ind(k).usd ? (v) => '$' + d3.format(',')(v) : ind(k).plain ? (v) => d3.format(',')(v) : (v) => v + '%';
-  const fmtd = (k, v) => v == null ? '—' : (ind(k).usd ? (v < 0 ? '−$' : '+$') + d3.format(',.1f')(Math.abs(v)) : (v < 0 ? '−' : '+') + d3.format(`,.${ind(k).plain ? (ind(k).dp ?? 1) : 1}f`)(Math.abs(v)) + (ind(k).plain ? '' : ' pts'));
+  const fmtv = (v) => I18N.num(v, 1);
+  const fmt = (k, v) => { if (v == null) return '—'; const d = ind(k); return d.usd ? I18N.money(v, 1) : d.plain ? I18N.num(v, d.dp ?? 1) : I18N.pct(v, d.sparse ? 2 : 1, d.sparse); };
+  const tickf = (k) => ind(k).usd ? (v) => I18N.money(v, 0) : ind(k).plain ? (v) => I18N.num(v, 2, true) : (v) => I18N.pct(v, 2, true);
+  const sign = (v) => v < 0 ? '−' : '+';
+  const fmtd = (k, v) => { if (v == null) return '—'; const d = ind(k), a = Math.abs(v); return sign(v) + (d.usd ? I18N.money(a, 1) : d.plain ? I18N.num(a, d.dp ?? 1) : I18N.num(a, 1) + ' ' + T('unit.pts')); };
+  const winL = () => state.win.replace('-', '–');
+  const TPL = (name, key, vars) => $$(`[data-tpl="${name}"]`).forEach((el) => I18N.tpl(el, key || name, vars));
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
   // ---------- State (URL) ----------
@@ -91,6 +101,7 @@
   function writeState() {
     const u = new URLSearchParams();
     for (const k of Object.keys(DEF)) if (state[k] !== DEF[k]) u.set(k, state[k]);
+    if (window.I18N && I18N.lang() === 'fr') u.set('lang', 'fr');
     const qs = u.toString();
     history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
   }
@@ -175,7 +186,7 @@
       if (p.country && byC.has(p.country)) { const rs = byC.get(p.country), s = shares(rs); if (s) out.push(Object.assign({ entity: rs[0].location, role: 'cmp' }, norm(s))); }
       const peer = [...byC].filter(([c, rs]) => c !== 'COD' && +rs[0][p.group] === 1).map(([, rs]) => shares(rs)).filter(Boolean);
       if (peer.length) { const m = (k) => d3.median(peer, (s) => s[k]);
-        out.push(Object.assign({ entity: 'Peer median', role: 'peer' }, norm({ government: m('government'), oop: m('oop'), other_private: m('other_private'), external: m('external') }))); }
+        out.push(Object.assign({ entity: T('peerMedian'), role: 'peer' }, norm({ government: m('government'), oop: m('oop'), other_private: m('other_private'), external: m('external') }))); }
       return out;
     },
     change(panel, p) {
@@ -247,7 +258,7 @@
       const flat = usd ? Math.abs(Math.exp(slope) - 1) < 0.005 : Math.abs(slope) < 0.05;
       const status = met ? 'met' : (toward && !flat ? (eta <= HORIZON ? 'on_track' : 'off_track') : (flat ? 'stalled' : 'worsening'));
       return { latest: r1(lv), latest_year: ly, trend: usd ? r1((Math.exp(slope) - 1) * 100) : Math.round(slope * 100) / 100,
-        trend_unit: usd ? '%/yr' : ind(k).plain ? '/yr' : 'pts/yr', eta: eta == null ? null : Math.ceil(eta), status };
+        trend_unit: usd ? 'pctyr' : ind(k).plain ? 'yr' : 'ptsyr', eta: eta == null ? null : Math.ceil(eta), status };
     },
     targets(panel, p, snapshot) {
       const out = [];
@@ -258,7 +269,7 @@
       for (const k of ['gghed_pc_const', 'gghed_gge', 'gghed_che']) {
         const s = snapshot.find((r) => r.indicator === k); if (!s || s.median == null) continue;
         const t = calc.trajectory(panel, p, k, s.median, 'up');
-        if (t) out.push(Object.assign({ indicator: k, benchmark: 'Peer median (' + GROUPS[p.group] + ')', benchmark_value: s.median, kind: 'peer' }, t));
+        if (t) out.push(Object.assign({ indicator: k, benchmark: T('peerBench', { grp: GROUPS[p.group] }), benchmark_value: s.median, kind: 'peer' }, t));
       }
       return out;
     },
@@ -294,76 +305,51 @@
     },
     findings(R, p) {
       const S = (k) => R.snapshot.find((r) => r.indicator === k) || {};
-      const T = (k, kind = 'target') => R.targets.find((r) => r.indicator === k && r.kind === kind);
-      const b = R.sim && R.sim.base, grp = GROUPS[p.group], out = [];
-      const pace = (t) => t.eta && t.eta <= 2100 ? `At the current pace it would be reached around ${t.eta}.` : 'At the current pace it would not be reached this century.';
-      const hs = T('gghed_gge'), hsPeer = S('gghed_gge');
+      const T2 = (k, kind = 'target') => R.targets.find((r) => r.indicator === k && r.kind === kind);
+      const b = R.sim && R.sim.base, grp = GROUPS[p.group], out = [], win = p.win.replace('-', '–');
+      const pace = (t) => t.eta && t.eta <= 2100 ? T('fd.pace.y', { y: t.eta }) : T('fd.pace.never');
+      const P = I18N.pct, N = I18N.num, M = I18N.money;
+      const F = (id, level, vars) => out.push({ id, level, title: T(`fd.${id}.t`), evidence: T(`fd.${id}.e`, vars), action: T(`fd.${id}.a`, vars) });
+      const hs = T2('gghed_gge'), hsPeer = S('gghed_gge');
       if (hs && b) {
-        const perPt = b.gdp_pc * b.gge / 100 * 0.01, perPtTot = perPt * b.pop / 1000;
-        out.push({ id: 'priority', level: hs.status === 'met' ? 'ok' : 'high', title: 'Health gets a small share of the government budget',
-          evidence: `${fmtv(hs.latest)}% of government spending went to health in ${hs.latest_year}, against the Abuja target of 15% and a ${grp} median of ${fmtv(hsPeer.median)}%. ${pace(hs)}`,
-          action: `Raising the health share by 1 percentage point adds about $${perPt.toFixed(2)} per person, roughly US$${Math.round(perPtTot)}M a year at ${b.year} levels. Set a multi-year path for the health share in the budget framework.` });
+        const perPt = b.gdp_pc * b.gge / 100 * 0.01;
+        F('priority', hs.status === 'met' ? 'ok' : 'high', { hs: P(hs.latest), y: hs.latest_year, grp, med: P(hsPeer.median), pace: pace(hs),
+          pp: M(perPt, 2), tot: I18N.musd(Math.round(perPt * b.pop / 1000)) });
+        out[out.length - 1].evidence = T('fd.priority.e', { hs: P(hs.latest), y: hs.latest_year, grp, med: P(hsPeer.median), pace: pace(hs) });
+        out[out.length - 1].action = T('fd.priority.a', { pp: M(perPt, 2), tot: I18N.musd(Math.round(perPt * b.pop / 1000)), y: b.year });
       }
       const gge = S('gge_gdp');
-      if (gge.drc != null && gge.median != null && gge.drc < gge.median) {
-        out.push({ id: 'fiscal', level: 'high', title: 'The overall budget is small for the economy',
-          evidence: `Government spends ${fmtv(gge.drc)}% of GDP across all sectors (median over ${p.win.replace('-', '–')}), against a ${grp} median of ${fmtv(gge.median)}%. A larger health share of a small budget still buys little.`,
-          action: 'Pair health advocacy with revenue mobilisation (tax administration, earmarked excise taxes on tobacco and alcohol). Test the combined effect in the simulator below.' });
-      }
-      const gdp = T('gghed_gdp');
-      if (gdp && gdp.status !== 'met') {
-        out.push({ id: 'gdp', level: 'medium', title: 'Public health spending is far below 5% of GDP',
-          evidence: `Government health spending was ${fmtv(gdp.latest)}% of GDP in ${gdp.latest_year}, against a 5% benchmark. ${pace(gdp)}`,
-          action: 'Treat 5% of GDP as a long-term anchor; track annual progress towards it in the medium-term expenditure framework.' });
-      }
-      const oop = T('oops_che'), oopPeer = S('oops_che');
-      if (oop && oop.status !== 'met') {
-        out.push({ id: 'oop', level: oop.latest > 35 ? 'high' : 'medium', title: 'Households pay a large share at the point of care',
-          evidence: `Out-of-pocket payments were ${fmtv(oop.latest)}% of health spending in ${oop.latest_year}, against a 20% benchmark and a ${grp} median of ${fmtv(oopPeer.median)}%.`,
-          action: 'Prioritise pooled, prepaid funding (public budget, health insurance) and fee exemptions for priority services and poor households; monitor catastrophic spending through household surveys.' });
-      }
+      if (gge.drc != null && gge.median != null && gge.drc < gge.median) F('fiscal', 'high', { gge: P(gge.drc), win, grp, med: P(gge.median) });
+      const gdp = T2('gghed_gdp');
+      if (gdp && gdp.status !== 'met') F('gdp', 'medium', { v: P(gdp.latest), y: gdp.latest_year, pace: pace(gdp) });
+      const oop = T2('oops_che'), oopPeer = S('oops_che');
+      if (oop && oop.status !== 'met') F('oop', oop.latest > 35 ? 'high' : 'medium', { v: P(oop.latest), y: oop.latest_year, grp, med: P(oopPeer.median) });
       const ext = S('ext_che');
-      if (ext.drc != null && ext.drc >= 30) {
-        out.push({ id: 'donor', level: ext.median != null && ext.drc > ext.median ? 'high' : 'medium', title: 'Heavy reliance on donor funding',
-          evidence: `External sources funded ${fmtv(ext.drc)}% of health spending (median over ${p.win.replace('-', '–')}), against a ${grp} median of ${fmtv(ext.median)}%.`,
-          action: 'Map which programmes depend most on donors, agree transition and co-financing plans, and protect essential commodities (vaccines, HIV, TB and malaria) in the domestic budget.' });
-      }
+      if (ext.drc != null && ext.drc >= 30) F('donor', ext.median != null && ext.drc > ext.median ? 'high' : 'medium', { v: P(ext.drc), win, grp, med: P(ext.median) });
       if (R.income_fit_gghed && R.income_fit_gghed.pct_of_expected != null && R.income_fit_gghed.pct_of_expected < 90) {
         const f = R.income_fit_gghed;
-        out.push({ id: 'income', level: 'medium', title: 'Underspends even for its income level',
-          evidence: `Given its GDP per person, African countries in this data would typically show about $${fmtv(f.expected)} of government health spending per person; DRC shows $${fmtv(f.actual)} (${f.pct_of_expected}% of that).`,
-          action: 'The gap is a matter of budget priority and fiscal capacity, not only of national income: both can be acted on.' });
+        F('income', 'medium', { e: M(f.expected), a: M(f.actual), p: I18N.pct(f.pct_of_expected, 0) });
       }
       const O = (k) => (R.outcomes || []).find((r) => r.indicator === k);
       const uhc = O('uhc_sci');
       if (uhc && uhc.drc != null) {
         const l = ((OUTC.get('uhc_sci') || new Map()).get('COD') || []), v15 = (l.find((d) => d.year === 2015) || {}).value, last = l[l.length - 1];
-        const eff = uhc.expected_given_spending;
-        out.push({ id: 'uhc', level: uhc.median != null && uhc.drc < uhc.median ? 'high' : 'medium', title: 'Service coverage is low and has stalled',
-          evidence: `DRC’s UHC service coverage index is ${fmtv(last.value)} out of 100 (${last.year})${v15 != null ? (last.value === v15 ? ', unchanged since 2015' : `, ${last.value > v15 ? 'up' : 'down'} ${Math.abs(last.value - v15)} points since 2015`) : ''}; the ${grp} median is ${fmtv(uhc.median)}.` +
-            (eff != null ? ` Given its government health spending, African countries in this data typically reach about ${fmtv(eff)}, so ${uhc.drc >= eff - 2 ? 'coverage is roughly what this level of spending buys: the spending level itself is the main constraint' : 'DRC gets less coverage than its spending would predict, which points to efficiency problems as well as underfunding'}.` : ''),
-          action: uhc.drc >= (eff ?? 0) - 2 ? 'More public money is needed for coverage to rise; direct new funding to primary health care services that drive the coverage index (maternal and child health, infectious disease, NCD screening).'
-            : 'Combine more funding with efficiency measures: review how primary care budgets reach facilities, staffing and drug supply.' });
+        const eff = uhc.expected_given_spending, ok = uhc.drc >= (eff ?? 0) - 2;
+        const since = v15 == null ? '' : last.value === v15 ? T('fd.uhc.same') : T(last.value > v15 ? 'fd.uhc.up' : 'fd.uhc.down', { d: N(Math.abs(last.value - v15), 0) });
+        out.push({ id: 'uhc', level: uhc.median != null && uhc.drc < uhc.median ? 'high' : 'medium', title: T('fd.uhc.t'),
+          evidence: T('fd.uhc.e', { v: N(last.value, 0), y: last.year, since, grp, med: N(uhc.median, 0), eff: eff != null ? T(ok ? 'fd.uhc.effOk' : 'fd.uhc.effLow', { e: N(eff, 0) }) : '' }),
+          action: T(ok ? 'fd.uhc.aOk' : 'fd.uhc.aLow') });
       }
       const mmr = O('mmr');
-      if (mmr && mmr.drc != null && mmr.drc > 70) {
-        out.push({ id: 'mmr', level: mmr.median != null && mmr.drc > mmr.median ? 'high' : 'medium', title: 'Maternal deaths remain far above the SDG target',
-          evidence: `Maternal mortality is about ${fmtv(mmr.drc)} per 100,000 live births (median over ${p.win.replace('-', '–')}), against the SDG 3.1 target of under 70 and a ${grp} median of ${fmtv(mmr.median)}. DRC ranks ${mmr.rank_best} of ${mmr.of} (1 = lowest mortality).`,
-          action: 'Protect funding for skilled birth attendance, emergency obstetric care and family planning; these are among the most cost-effective uses of additional public health money.' });
-      }
+      if (mmr && mmr.drc != null && mmr.drc > 70) F('mmr', mmr.median != null && mmr.drc > mmr.median ? 'high' : 'medium', { v: N(mmr.drc, 0), win, grp, med: N(mmr.median, 0), r: mmr.rank_best, n: mmr.of });
       const u5 = O('u5mr');
       if (u5 && u5.drc != null && u5.drc > 25) {
         const l = ((OUTC.get('u5mr') || new Map()).get('COD') || []), v15 = (l.find((d) => d.year === 2015) || {}).value, last = l[l.length - 1];
-        out.push({ id: 'u5mr', level: 'high', title: 'Child deaths are high and no longer falling',
-          evidence: `Under-5 mortality is about ${fmtv(last.value)} per 1,000 live births (${last.year})${v15 != null ? `, against ${fmtv(v15)} in 2015` : ''}: roughly one child in ${Math.round(1000 / last.value)} dies before age five. The SDG 3.2 target is 25 and the ${grp} median is ${fmtv(u5.median)}; DRC ranks ${u5.rank_best} of ${u5.of} (1 = lowest).`,
-          action: 'Prioritise funding for the main killers of young children (malaria, pneumonia, diarrhoea, newborn conditions, malnutrition): community case management, immunisation, and care around birth.' });
+        out.push({ id: 'u5mr', level: 'high', title: T('fd.u5.t'), action: T('fd.u5.a'),
+          evidence: T('fd.u5.e', { v: N(last.value, 1), y: last.year, since: v15 != null ? T('fd.u5.since', { v: N(v15, 1) }) : '', k: Math.round(1000 / last.value), grp, med: N(u5.median, 1), r: u5.rank_best, n: u5.of }) });
       }
       const c25 = O('cata25');
-      if (c25 && c25.drc_year && c25.drc_year < Y.last - 7) {
-        out.push({ id: 'finprot', level: 'medium', title: 'Financial protection data are out of date',
-          evidence: `The latest catastrophic health spending figure for DRC is from ${c25.drc_year} (${fmt('cata25', c25.drc)} of the population spending over 25% of their budget on health). Very low values in poor countries can reflect people going without care rather than good protection.`,
-          action: 'Include a health spending module in the next national household survey, so SDG 3.8.2 can be monitored alongside the 38% out-of-pocket share.' });
-      }
+      if (c25 && c25.drc_year && c25.drc_year < Y.last - 7) F('finprot', 'medium', { y: c25.drc_year, v: fmt('cata25', c25.drc) });
       const order = { high: 0, medium: 1, ok: 2 };
       return out.sort((a, b2) => order[a.level] - order[b2.level]);
     }
@@ -402,7 +388,7 @@
     const y = d3.scaleLinear([0, (d3.max(vals) || 1) * 1.08], [0, 0]).nice();
     const tf = tickf(key);
     const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
-      .attr('aria-label', ind(key).label + `: DRC compared with the peer median and middle 50% of peers, ${Y.first} to ${Y.last}`);
+      .attr('aria-label', T('trend.aria', { ind: ind(key).label, a: Y.first, b: Y.last }));
     const ticks = y.ticks(5), ml = d3.max(ticks, (t) => textWidth(svg, tf(t))) || 0;
     const m = { t: 10, r: 18, b: 26, l: Math.ceil(ml) + 12 };
     y.range([H - m.b, m.t]);
@@ -414,7 +400,7 @@
     svg.append('g').selectAll('text').data(xt).join('text').attr('x', x).attr('y', H - 6).attr('text-anchor', 'middle').text((d) => d);
     if (tg) {
       svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(tg.value)).attr('y2', y(tg.value)).attr('stroke', css('--fg')).attr('stroke-dasharray', '6 4').attr('opacity', 0.55);
-      svg.append('text').attr('x', W - m.r).attr('y', y(tg.value) - 6).attr('text-anchor', 'end').text('Target: ' + tg.short).style('fill', css('--fg'));
+      svg.append('text').attr('x', W - m.r).attr('y', y(tg.value) - 6).attr('text-anchor', 'end').text(T('target', { t: tg.short })).style('fill', css('--fg'));
     }
     svg.append('path').datum(data.filter((d) => d.p25 != null && d.n >= 2)).attr('fill', C.peer).attr('opacity', 0.18)
       .attr('d', d3.area().x((d) => x(d.year)).y0((d) => y(d.p25)).y1((d) => y(d.p75)));
@@ -435,10 +421,10 @@
       .on('pointermove', (ev) => {
         const yr = Math.round(x.invert(d3.pointer(ev)[0])), d = data.find((r) => r.year === yr); if (!d) return;
         guide.attr('x1', x(yr)).attr('x2', x(yr)).attr('opacity', 1);
-        const q = (v) => v == null ? '' : v ? ' (documented)' : ' (WHO estimate)';
-        const lines = [['DRC', fmt(key, d.drc) + q(d.drc_documented)]];
+        const q = (v) => v == null ? '' : ` (${T(v ? 'documented' : 'estimate')})`;
+        const lines = [[T('drc'), fmt(key, d.drc) + q(d.drc_documented)]];
         if (cname) lines.push([cname, fmt(key, d.cmp) + q(d.cmp_documented)]);
-        lines.push(['Peer median', fmt(key, d.median)], ['Middle 50%', d.p25 == null ? '—' : fmt(key, d.p25) + ' – ' + fmt(key, d.p75)], ['Peers with data', String(d.n)]);
+        lines.push([T('peerMedian'), fmt(key, d.median)], [T('middle50short'), d.p25 == null ? '—' : fmt(key, d.p25) + ' – ' + fmt(key, d.p75)], [T('peersWithData'), String(d.n)]);
         showTip(ev, String(yr), lines);
       })
       .on('pointerleave', () => { hideTip(); guide.attr('opacity', 0); });
@@ -446,10 +432,10 @@
 
   function drawRanking(el, data, p) {
     el.replaceChildren();
-    if (!data.length) { el.textContent = 'No data for this selection.'; return; }
+    if (!data.length) { el.textContent = T('nodata'); return; }
     const key = p.ind, W = el.clientWidth || 400, rh = 22, H = data.length * rh + 6;
-    const nm = (d) => d.location.length > 22 ? d.code : d.location;
-    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Ranking of DRC and peers by ' + ind(key).label);
+    const nm = (d) => d.code === 'COD' ? T('drc') : (d.location.length > 22 ? d.code : d.location);
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', T('rankAria', { ind: ind(key).label }));
     const L = Math.ceil(d3.max(data, (d) => textWidth(svg, nm(d)))) + 10;
     const R = Math.ceil(textWidth(svg, fmt(key, d3.max(data, (d) => d.value)))) + 10;
     const x = d3.scaleLinear([0, d3.max(data, (d) => d.value) || 1], [L, Math.max(L + 40, W - R)]);
@@ -464,12 +450,12 @@
   function drawIncome(el, rows, fit, p) {
     el.replaceChildren();
     const key = p.ind, logy = key.endsWith('_pc_const'), data = rows.filter((d) => d.gdp_pc > 0 && (!logy || d.value > 0));
-    if (!data.length) { el.textContent = 'No data for this selection.'; return; }
+    if (!data.length) { el.textContent = T('nodata'); return; }
     const W = el.clientWidth || 500, H = Math.max(240, Math.min(340, W * 0.62));
     const x = d3.scaleLog(d3.extent(data, (d) => d.gdp_pc), [0, 0]).nice();
     const y = logy ? d3.scaleLog(d3.extent(data, (d) => d.value), [0, 0]).nice() : d3.scaleLinear([0, d3.max(data, (d) => d.value) * 1.08], [0, 0]).nice();
     const tf = logy ? (v) => '$' + d3.format(',')(v) : (v) => v + '%', xf = (v) => '$' + d3.format(',')(v);
-    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', ind(key).label + ' against GDP per person for African countries, with DRC highlighted');
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', T('inc.aria', { ind: ind(key).label }));
     const yt = logy ? logTicks(y) : y.ticks(5);
     const m = { t: 10, r: 16, b: 30, l: Math.ceil(d3.max(yt, (t) => textWidth(svg, tf(t))) || 0) + 12 };
     x.range([m.l, W - m.r]); y.range([H - m.b, m.t]);
@@ -489,29 +475,30 @@
     svg.append('g').selectAll('circle').data(data.slice().sort((a, b) => order[a.role] - order[b.role])).join('circle')
       .attr('cx', (d) => x(d.gdp_pc)).attr('cy', (d) => y(d.value)).attr('r', (d) => d.role === 'drc' || d.role === 'cmp' ? 6 : 4.5)
       .attr('fill', fill).attr('stroke', css('--panel')).attr('stroke-width', 1)
-      .on('pointermove', (ev, d) => showTip(ev, d.location, [['GDP per person', '$' + d3.format(',.0f')(d.gdp_pc)], ['Value', fmt(key, d.value)]]))
+      .on('pointermove', (ev, d) => showTip(ev, d.location, [[T('gdppc'), I18N.money(d.gdp_pc, 0)], [T('value'), fmt(key, d.value)]]))
       .on('pointerleave', hideTip);
     svg.append('g').selectAll('text').data(data.filter((d) => d.role === 'drc' || d.role === 'cmp')).join('text')
-      .attr('x', (d) => x(d.gdp_pc) + 9).attr('y', (d) => y(d.value)).attr('dy', '0.32em').text((d) => d.role === 'drc' ? 'DRC' : d.location).style('fill', css('--fg'))
+      .attr('x', (d) => x(d.gdp_pc) + 9).attr('y', (d) => y(d.value)).attr('dy', '0.32em').text((d) => d.role === 'drc' ? T('drc') : d.location).style('fill', css('--fg'))
       .each(function (d) { if (x(d.gdp_pc) + 9 + this.getComputedTextLength() > W - 2) d3.select(this).attr('x', x(d.gdp_pc) - 9).attr('text-anchor', 'end'); });
   }
 
   function drawMix(el, data) {
     el.replaceChildren();
-    if (!data.length) { el.textContent = 'No data for this selection.'; return; }
-    const parts = [['government', 'Government', '--c-gov'], ['oop', 'Out-of-pocket', '--c-oop'], ['other_private', 'Other private', '--c-opv'], ['external', 'External', '--c-ext']];
+    if (!data.length) { el.textContent = T('nodata'); return; }
+    const parts = [['government', T('mix.gov'), '--c-gov'], ['oop', T('mix.oop'), '--c-oop'], ['other_private', T('mix.opv'), '--c-opv'], ['external', T('mix.ext'), '--c-ext']];
     const W = el.clientWidth || 400, rh = 36, H = data.length * rh + 4;
-    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Health spending by source for DRC and peers');
-    const L = Math.ceil(d3.max(data, (d) => textWidth(svg, d.entity))) + 10, x = d3.scaleLinear([0, 100], [L, W - 4]);
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', T('mix.aria'));
+    const ent = (d) => d.role === 'drc' ? T('drc') : d.role === 'peer' ? T('peerMedian') : d.entity;
+    const L = Math.ceil(d3.max(data, (d) => textWidth(svg, ent(d)))) + 10, x = d3.scaleLinear([0, 100], [L, W - 4]);
     data.forEach((d, i) => {
       const g = svg.append('g').attr('transform', `translate(0,${i * rh + 2})`);
-      g.append('text').attr('x', L - 8).attr('y', rh / 2 - 2).attr('dy', '0.32em').attr('text-anchor', 'end').text(d.entity).style('fill', d.role === 'peer' ? null : css('--fg'));
+      g.append('text').attr('x', L - 8).attr('y', rh / 2 - 2).attr('dy', '0.32em').attr('text-anchor', 'end').text(ent(d)).style('fill', d.role === 'peer' ? null : css('--fg'));
       let acc = 0;
       for (const [k, lab, c] of parts) {
         const v = d[k] || 0, x0 = x(acc), w = x(acc + v) - x0; acc += v;
         g.append('rect').attr('x', x0).attr('y', 3).attr('width', Math.max(0, w - 1)).attr('height', rh - 10).attr('fill', css(c))
-          .on('pointermove', (ev) => showTip(ev, d.entity, [[lab, d3.format('.1f')(v) + '%']])).on('pointerleave', hideTip);
-        if (w > 34) g.append('text').attr('x', x0 + w / 2).attr('y', rh / 2 - 2).attr('dy', '0.32em').attr('text-anchor', 'middle').text(Math.round(v) + '%')
+          .on('pointermove', (ev) => showTip(ev, ent(d), [[lab, I18N.pct(v, 1)]])).on('pointerleave', hideTip);
+        if (w > 34) g.append('text').attr('x', x0 + w / 2).attr('y', rh / 2 - 2).attr('dy', '0.32em').attr('text-anchor', 'middle').text(I18N.pct(v, 0))
           .style('fill', '#fff').style('pointer-events', 'none');
       }
     });
@@ -531,7 +518,7 @@
       const td = cell(tr, '', 'dots'), w = 150, h = 26;
       const x = d3.scaleLinear([0, Math.max(r.p75 ?? 0, r.drc ?? 0, r.cmp ?? 0) * 1.1 || 1], [6, w - 6]);
       const svg = d3.select(td).append('svg').attr('width', w).attr('height', h).attr('role', 'img')
-        .attr('aria-label', `DRC ${fmt(r.indicator, r.drc)} against peer middle 50% ${fmt(r.indicator, r.p25)} to ${fmt(r.indicator, r.p75)}`);
+        .attr('aria-label', T('scoreAria', { d: fmt(r.indicator, r.drc), a: fmt(r.indicator, r.p25), b: fmt(r.indicator, r.p75) }));
       svg.append('line').attr('x1', 6).attr('x2', w - 6).attr('y1', h / 2).attr('y2', h / 2).attr('stroke', css('--grid'));
       if (r.p25 != null) svg.append('rect').attr('x', x(r.p25)).attr('width', Math.max(2, x(r.p75) - x(r.p25))).attr('y', h / 2 - 5).attr('height', 10).attr('rx', 2).attr('fill', css('--c-peer')).attr('opacity', 0.25);
       if (r.median != null) svg.append('line').attr('x1', x(r.median)).attr('x2', x(r.median)).attr('y1', h / 2 - 7).attr('y2', h / 2 + 7).attr('stroke', css('--c-peer')).attr('stroke-width', 2);
@@ -555,12 +542,12 @@
   function drawOutScatter(el, sc, key) {
     el.replaceChildren();
     const data = sc.rows.filter((d) => d.gghed_pc > 0 && (!ind(key).logy || d.value > 0));
-    if (data.length < 3) { el.textContent = 'Not enough data for this indicator and period.'; return; }
+    if (data.length < 3) { el.textContent = T('nodata'); return; }
     const W = el.clientWidth || 500, H = Math.max(240, Math.min(340, W * 0.62)), logy = !!ind(key).logy;
     const x = d3.scaleLog(d3.extent(data, (d) => d.gghed_pc), [0, 0]).nice();
     const y = logy ? d3.scaleLog(d3.extent(data, (d) => d.value), [0, 0]).nice() : d3.scaleLinear([0, d3.max(data, (d) => d.value) * 1.08], [0, 0]).nice();
     const tf = tickf(key), xf = (v) => '$' + d3.format(',')(v);
-    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', ind(key).label + ' against government health spending per person, with DRC highlighted');
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', T('out.aria', { o: ind(key).label }));
     const yt = logy ? logTicks(y) : y.ticks(5);
     const m = { t: 10, r: 16, b: 30, l: Math.ceil(d3.max(yt, (v) => textWidth(svg, tf(v))) || 0) + 12 };
     x.range([m.l, W - m.r]); y.range([H - m.b, m.t]);
@@ -571,7 +558,7 @@
     const tg = TARGETS[key];
     if (tg && tg.value >= y.domain()[0] && tg.value <= y.domain()[1]) {
       svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(tg.value)).attr('y2', y(tg.value)).attr('stroke', css('--fg')).attr('stroke-dasharray', '6 4').attr('opacity', 0.55);
-      svg.append('text').attr('x', W - m.r).attr('y', y(tg.value) - 6).attr('text-anchor', 'end').text('Target: ' + tg.short).style('fill', css('--fg'));
+      svg.append('text').attr('x', W - m.r).attr('y', y(tg.value) - 6).attr('text-anchor', 'end').text(T('target', { t: tg.short })).style('fill', css('--fg'));
     }
     if (sc.fit) {
       const [x0, x1] = x.domain(), [y0, y1] = y.domain(), f = sc.fit;
@@ -584,10 +571,10 @@
     svg.append('g').selectAll('circle').data(data.slice().sort((a, b) => order[a.role] - order[b.role])).join('circle')
       .attr('cx', (d) => x(d.gghed_pc)).attr('cy', (d) => y(d.value)).attr('r', (d) => d.role === 'drc' || d.role === 'cmp' ? 6 : 4.5)
       .attr('fill', fill).attr('stroke', css('--panel')).attr('stroke-width', 1)
-      .on('pointermove', (ev, d) => showTip(ev, d.location, [['Govt health spending', '$' + d3.format(',.1f')(d.gghed_pc) + ' per person'], [ind(key).short, fmt(key, d.value) + (ind(key).sparse ? ` (${d.year})` : '')]]))
+      .on('pointermove', (ev, d) => showTip(ev, d.location, [[T('govHealthPc'), I18N.money(d.gghed_pc, 1) + ' ' + T('perPerson')], [ind(key).short, fmt(key, d.value) + (ind(key).sparse ? ` (${d.year})` : '')]]))
       .on('pointerleave', hideTip);
     svg.append('g').selectAll('text').data(data.filter((d) => d.role === 'drc' || d.role === 'cmp')).join('text')
-      .attr('x', (d) => x(d.gghed_pc) + 9).attr('y', (d) => y(d.value)).attr('dy', '0.32em').text((d) => d.role === 'drc' ? 'DRC' : d.location).style('fill', css('--fg'))
+      .attr('x', (d) => x(d.gghed_pc) + 9).attr('y', (d) => y(d.value)).attr('dy', '0.32em').text((d) => d.role === 'drc' ? T('drc') : d.location).style('fill', css('--fg'))
       .each(function (d) { if (x(d.gghed_pc) + 9 + this.getComputedTextLength() > W - 2) d3.select(this).attr('x', x(d.gghed_pc) - 9).attr('text-anchor', 'end'); });
   }
 
@@ -595,54 +582,55 @@
     tb.replaceChildren();
     for (const r of rows) {
       const d = ind(r.indicator), tr = tb.insertRow();
-      const name = cell(tr, d.label); if (d.weak) name.append(' ⚠'); if (d.weak) name.title = 'Weak indicator: mostly reflects age structure';
+      const name = cell(tr, d.label); if (d.weak) { name.append(' ⚠'); name.title = T('weakTitle'); }
       let cls = '';
       if (!d.sparse && r.drc != null && r.median != null && r.drc !== r.median) cls = (d.better === 'up' ? r.drc > r.median : r.drc < r.median) ? 'good' : 'bad';
       cell(tr, fmt(r.indicator, r.drc) + (d.sparse && r.drc_year ? ` (${r.drc_year})` : ''), cls);
       cell(tr, fmt(r.indicator, r.cmp)); cell(tr, fmt(r.indicator, r.median));
       cell(tr, r.p25 == null ? '—' : fmt(r.indicator, r.p25) + ' – ' + fmt(r.indicator, r.p75));
-      cell(tr, r.rank_best == null ? '—' : `${r.rank_best} of ${r.of}`);
+      cell(tr, r.rank_best == null ? '—' : T('of', { r: r.rank_best, n: r.of }));
       cell(tr, r.expected_given_spending == null ? '—' : fmt(r.indicator, r.expected_given_spending));
       cell(tr, r.target == null ? '—' : TARGETS[r.indicator].short);
     }
   }
 
-  const STATUS = { met: ['Met', 'good'], on_track: ['On track for ' + HORIZON, 'good'], off_track: ['Off track', 'warn'], stalled: ['Stalled', 'warn'], worsening: ['Getting worse', 'bad'] };
+  const STATUS = { met: 'good', on_track: 'good', off_track: 'warn', stalled: 'warn', worsening: 'bad' };
   function drawTargets(tb, rows) {
     tb.replaceChildren();
     for (const r of rows) {
       const tr = tb.insertRow(), u = ind(r.indicator).usd;
       cell(tr, ind(r.indicator).label);
       cell(tr, r.benchmark + ' (' + fmt(r.indicator, r.benchmark_value) + ')');
-      cell(tr, fmt(r.indicator, r.latest) + ' in ' + r.latest_year);
+      cell(tr, T('inYear', { v: fmt(r.indicator, r.latest), y: r.latest_year }));
       const gap = r.benchmark_value - r.latest;
-      cell(tr, r.status === 'met' ? '—' : (u ? '$' + d3.format(',.1f')(Math.abs(gap)) : ind(r.indicator).plain ? d3.format(',.0f')(Math.abs(gap)) : d3.format('.1f')(Math.abs(gap)) + ' pts'));
-      cell(tr, (r.trend > 0 ? '+' : r.trend < 0 ? '−' : '') + d3.format('.2~f')(Math.abs(r.trend)) + ' ' + r.trend_unit);
-      cell(tr, r.status === 'met' ? 'Already met' : r.eta ? (r.eta > 2100 ? 'After 2100' : String(r.eta)) : 'Not on current trend');
-      const st = STATUS[r.status], td = cell(tr, ''); const b = document.createElement('span'); b.className = 'pill ' + st[1]; b.textContent = st[0]; td.appendChild(b);
+      cell(tr, r.status === 'met' ? '—' : (u ? I18N.money(Math.abs(gap), 1) : ind(r.indicator).plain ? I18N.num(Math.abs(gap), 0) : I18N.num(Math.abs(gap), 1) + ' ' + T('unit.pts')));
+      cell(tr, (r.trend > 0 ? '+' : r.trend < 0 ? '−' : '') + I18N.num(Math.abs(r.trend), 2, true) + ' ' + T('unit.' + r.trend_unit));
+      cell(tr, r.status === 'met' ? T('alreadyMet') : r.eta ? (r.eta > 2100 ? T('after2100') : String(r.eta)) : T('notOnTrend'));
+      const td = cell(tr, ''); const b = document.createElement('span'); b.className = 'pill ' + STATUS[r.status]; b.textContent = T('st.' + r.status, { h: HORIZON }); td.appendChild(b);
     }
   }
 
   function drawFindings(ol, items) {
     ol.replaceChildren();
-    if (!items.length) { const li = document.createElement('li'); li.textContent = 'No major gaps found for this peer group.'; ol.appendChild(li); return; }
+    if (!items.length) { const li = document.createElement('li'); li.textContent = T('nofindings'); ol.appendChild(li); return; }
     for (const f of items) {
       const li = document.createElement('li'); li.className = 'finding ' + f.level;
+      const k = document.createElement('p'); k.className = 'kicker'; k.textContent = T('lvl.' + f.level);
       const h = document.createElement('h3'); h.textContent = f.title;
       const e = document.createElement('p'); e.textContent = f.evidence;
-      const a = document.createElement('p'); a.className = 'action'; const s = document.createElement('b'); s.textContent = 'Suggested action: '; a.append(s, f.action);
-      li.append(h, e, a); ol.appendChild(li);
+      const a = document.createElement('p'); a.className = 'action'; const s = document.createElement('b'); s.textContent = T('suggested'); a.append(s, f.action);
+      li.append(k, h, e, a); ol.appendChild(li);
     }
   }
 
   function drawSim(el, sim) {
     el.replaceChildren();
-    if (!sim) { el.textContent = 'Not enough DRC data to run the simulator.'; return; }
+    if (!sim) { el.textContent = T('nodata'); return; }
     const data = sim.path, W = el.clientWidth || 600, H = Math.max(220, Math.min(320, W * 0.45));
     const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
-      .attr('aria-label', 'Projected government health spending per person: scenario compared with the current trend');
+      .attr('aria-label', T('sim.aria'));
     const top = d3.max(data, (d) => Math.max(d.scenario_pc, d.baseline_pc)), ymax = Math.max(top, sim.peerMedian || 0) * 1.1;
-    const y = d3.scaleLinear([0, ymax], [H - 26, 10]).nice(), tf = (v) => '$' + d3.format(',')(v), ticks = y.ticks(5);
+    const y = d3.scaleLinear([0, ymax], [H - 26, 10]).nice(), tf = (v) => I18N.money(v, 0), ticks = y.ticks(5);
     const ml = Math.ceil(d3.max(ticks, (v) => textWidth(svg, tf(v)))) + 12;
     const x = d3.scaleLinear(d3.extent(data, (d) => d.year), [ml, W - 16]);
     svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', ml).attr('x2', W - 16).attr('y1', y).attr('y2', y).attr('stroke', css('--grid'));
@@ -651,7 +639,7 @@
     svg.append('g').selectAll('text').data(xt).join('text').attr('x', x).attr('y', H - 6).attr('text-anchor', 'middle').text(String);
     if (sim.peerMedian != null) {
       svg.append('line').attr('x1', ml).attr('x2', W - 16).attr('y1', y(sim.peerMedian)).attr('y2', y(sim.peerMedian)).attr('stroke', css('--c-peer')).attr('stroke-dasharray', '6 4');
-      svg.append('text').attr('x', W - 16).attr('y', y(sim.peerMedian) - 6).attr('text-anchor', 'end').text('Peer median today ' + tf(sim.peerMedian)).style('fill', css('--c-peer'));
+      svg.append('text').attr('x', W - 16).attr('y', y(sim.peerMedian) - 6).attr('text-anchor', 'end').text(T('sim.peerToday', { v: I18N.money(sim.peerMedian, 1) })).style('fill', css('--c-peer'));
     }
     svg.append('line').attr('x1', x(state.sy)).attr('x2', x(state.sy)).attr('y1', 10).attr('y2', H - 26).attr('stroke', css('--axis')).attr('stroke-dasharray', '2 3');
     const ln = (f) => d3.line().x((d) => x(d.year)).y((d) => y(d[f]));
@@ -662,8 +650,8 @@
       .on('pointermove', (ev) => {
         const yr = Math.round(x.invert(d3.pointer(ev)[0])), d = data.find((r) => r.year === yr); if (!d) return;
         guide.attr('x1', x(yr)).attr('x2', x(yr)).attr('opacity', 1);
-        showTip(ev, String(yr), [['Scenario', '$' + d3.format(',.1f')(d.scenario_pc) + ' per person'], ['Current trend', '$' + d3.format(',.1f')(d.baseline_pc)],
-          ['Scenario, % of GDP', d3.format('.2f')(d.scenario_gdp_share) + '%'], ['Scenario total', 'US$' + d3.format(',')(d.scenario_total_musd) + 'M']]);
+        showTip(ev, String(yr), [[T('sim.tip.scen'), I18N.money(d.scenario_pc, 1) + ' ' + T('perPerson')], [T('sim.tip.base'), I18N.money(d.baseline_pc, 1)],
+          [T('sim.tip.gdp'), I18N.pct(d.scenario_gdp_share, 2)], [T('sim.tip.total'), I18N.musd(d.scenario_total_musd)]]);
       })
       .on('pointerleave', () => { hideTip(); guide.attr('opacity', 0); });
   }
@@ -689,51 +677,109 @@
     RESULTS.findings = calc.findings(RESULTS, p);
   }
 
+  let DATA_SOURCE = 'static';
   function renderText() {
     const s = RESULTS.snapshot.find((r) => r.indicator === HEADLINE), f = RESULTS.income_fit, cn = cname();
-    bind('win', state.win.replace('-', '–'));
-    bind('grp', GROUPS[state.group]);
-    bind('t-drc', fmt(HEADLINE, s.drc)); bind('t-med', fmt(HEADLINE, s.median));
-    bind('t-pct', s.pct_of_median == null ? '—' : s.pct_of_median + '%');
-    bind('t-rank', s.rank == null ? '—' : String(s.rank)); bind('t-of', String(s.of));
-    bind('g-gap', s.gap_musd == null ? '—' : d3.format(',')(s.gap_musd));
+    const B = (v) => ({ b: v }), grp = GROUPS[state.group], win = winL(), y = Y.constant;
+    // hero, byline, footer
+    TPL('hero', 'hero.lede', { win, drc: B(fmt(HEADLINE, s.drc)), y, pct: B(s.pct_of_median == null ? '—' : I18N.pct(s.pct_of_median, 0)), grp, med: B(fmt(HEADLINE, s.median)),
+      rank: B(s.rank == null ? '—' : String(s.rank)), of: B(String(s.of)) });
+    const when = META.published_at ? I18N.date(META.published_at) : (META.built ? I18N.date(META.built) : '—');
+    const src = DATA_SOURCE === 'live' ? T('src.live', { d: when }) : DATA_SOURCE === 'preview' ? T('src.preview') : T('src.static', { d: when });
+    TPL('byline', 'hero.byline', { release: META.release || 'WHO GHED', source: src });
+    // data in focus: DRC's latest observed values
+    const latest = (k) => PANEL.filter((r) => r.code === 'COD' && num(r[k]) != null).sort((a, b) => b.year - a.year)[0];
+    const lg = latest('gghed_pc_const'), ls = latest('gghed_gge'), lo = latest('oops_che');
+    const u5l = ((OUTC.get('u5mr') || new Map()).get('COD') || []).slice(-1)[0];
+    const stat = (k, v) => $$(`[data-stat="${k}"]`).forEach((e) => { e.textContent = v; });
+    stat('gghed', lg ? I18N.money(num(lg.gghed_pc_const), 2) : '—'); TPL('focus.gghed', 'focus.gghed', { year: lg ? lg.year : '—', y });
+    stat('share', ls ? I18N.pct(num(ls.gghed_gge), 1) : '—'); TPL('focus.share', 'focus.share', { year: ls ? ls.year : '—' });
+    stat('u5mr', u5l ? I18N.num(u5l.value, 0) : '—'); TPL('focus.u5mr', 'focus.u5mr', { year: u5l ? u5l.year : '—' });
+    $$('[data-stat="u5mr"]').forEach((e) => { e.parentElement.hidden = !u5l; });
+    stat('oop', lo ? I18N.pct(num(lo.oops_che), 0) : '—'); TPL('focus.oop', 'focus.oop', { year: lo ? lo.year : '—' });
+    // section text
+    TPL('sec.targets.d', 'sec.targets.d', { h: HORIZON });
+    TPL('sec.trend.t', 'sec.trend.t', { span: `${Y.first}–${Y.last}` });
+    TPL('trend.title', 'trend.title', { ind: ind(state.ind).label, grp });
+    TPL('gap.d', 'gap.d', { win });
+    TPL('gap.short', 'gap.short', { grp, v: B(s.gap_musd == null ? '—' : I18N.musd(s.gap_musd)) });
+    TPL('gap.none', 'gap.none', { grp });
     const none = s.gap_musd != null && s.gap_musd <= 0;
     $$('.gap-short').forEach((e) => { e.hidden = none; }); $$('.gap-none').forEach((e) => { e.hidden = !none; });
-    bind('cmp-name', cn || '—'); $$('.lg-cmp').forEach((e) => { e.hidden = !cn; });
-    bind('trend-title', ind(state.ind).label + ', DRC vs ' + GROUPS[state.group]);
-    bind('rank-title', ind(state.ind).label + ', DRC and ' + GROUPS[state.group] + ' peers' + (cn ? ' (plus ' + cn + ')' : '') + ', highest first');
-    bind('inc-title', ind(state.ind).label);
-    bind('f-exp', f ? fmt(f.indicator, f.expected) : '—'); bind('f-act', f ? fmt(f.indicator, f.actual) : '—');
-    bind('f-pct', f && f.pct_of_expected != null ? f.pct_of_expected + '%' : '—');
+    TPL('cmp-name', 'x', {}); $$('[data-tpl="cmp-name"]').forEach((e) => { e.textContent = cn || '—'; }); $$('.lg-cmp').forEach((e) => { e.hidden = !cn; });
+    TPL('rank.t', 'rank.t', { win });
+    TPL('rank.d', 'rank.d', { ind: ind(state.ind).label, grp, plus: cn ? T('rank.plus', { c: cn }) : '' });
+    TPL('inc.d', 'inc.d', { ind: ind(state.ind).label, y, win });
+    TPL('inc.s', 'inc.s', { e: B(f ? fmt(f.indicator, f.expected) : '—'), a: B(f ? fmt(f.indicator, f.actual) : '—'), p: B(f && f.pct_of_expected != null ? I18N.pct(f.pct_of_expected, 0) : '—') });
+    TPL('mix.t', 'mix.t', { win }); TPL('score.t', 'score.t', { win });
+    TPL('chg.d', 'chg.d', { post: `${Y.last - 2}–${Y.last}`, y }); TPL('th.post', 'th.post', { p: `${Y.last - 2}–${String(Y.last).slice(2)}` });
+    TPL('dl.panel', 'dl.panel', { span: `${Y.first}–${Y.last}` });
+    TPL('sim.note', 'sim.note', { y });
+    TPL('sec.out.d', 'sec.out.d', { win });
+    // simulator
     const sim = RESULTS.sim;
     if (sim) {
-      const a = sim.atT, b = sim.base;
-      bind('sim-base', `${b.year}: government spending ${fmtv(b.gge)}% of GDP, of which ${fmtv(b.hs)}% on health = $${fmtv(b.gghed_pc)} per person. Real GDP per person grew ${fmtv(b.g_hist)}% a year over the previous decade.`);
-      bind('sim-y', String(state.sy)); bind('sim-pc', '$' + fmtv(a.scenario_pc)); bind('sim-pc-base', '$' + fmtv(a.baseline_pc));
-      bind('sim-gdp', d3.format('.2f')(a.scenario_gdp_share) + '%');
-      bind('sim-extra', (sim.extra_musd >= 0 ? '+' : '−') + 'US$' + d3.format(',')(Math.abs(sim.extra_musd)) + 'M');
-      bind('sim-reach', sim.reach ? String(sim.reach) : 'Not by ' + sim.path[sim.path.length - 1].year);
-      bind('sim-reach-base', sim.reachBase ? String(sim.reachBase) : 'not by ' + sim.path[sim.path.length - 1].year);
-      bind('sim-g', fmtv(state.sg) + '%'); bind('sim-ge', fmtv(state.sge) + '%'); bind('sim-hs', fmtv(state.shs) + '%');
+      const a = sim.atT, b = sim.base, endY = sim.path[sim.path.length - 1].year;
+      TPL('sim.base', 'sim.base', { y: b.year, gge: I18N.pct(b.gge), hs: I18N.pct(b.hs), pc: I18N.money(b.gghed_pc), g: I18N.pct(b.g_hist) });
+      for (const k of ['sim.t.pc', 'sim.t.gdp', 'sim.t.extra']) TPL(k, k, { y: state.sy });
+      TPL('sim.v.pc', 'x'); $$('[data-tpl="sim.v.pc"]').forEach((e) => { e.textContent = I18N.money(a.scenario_pc); });
+      TPL('sim.t.pcs', 'sim.t.pcs', { v: I18N.money(a.baseline_pc) });
+      $$('[data-tpl="sim.v.gdp"]').forEach((e) => { e.textContent = I18N.pct(a.scenario_gdp_share, 2); });
+      $$('[data-tpl="sim.v.extra"]').forEach((e) => { e.textContent = sign(sim.extra_musd) + I18N.musd(Math.abs(sim.extra_musd)); });
+      $$('[data-tpl="sim.v.reach"]').forEach((e) => { e.textContent = sim.reach ? String(sim.reach) : T('sim.notBy', { y: endY }); });
+      TPL('sim.t.reachs', 'sim.t.reachs', { v: sim.reachBase ? String(sim.reachBase) : T('sim.notByLower', { y: endY }) });
+      $$('[data-tpl="sim.g.v"]').forEach((e) => { e.textContent = I18N.pct(state.sg); });
+      $$('[data-tpl="sim.ge.v"]').forEach((e) => { e.textContent = I18N.pct(state.sge); });
+      $$('[data-tpl="sim.hs.v"]').forEach((e) => { e.textContent = I18N.pct(state.shs); });
     }
-    { const o = ind(state.oind), f = RESULTS.outcome_scatter.fit;
-      bind('o-label', o.label); bind('o-short', o.short);
-      bind('o-fit', f && f.expected != null ? `At DRC’s level of government health spending, African countries in this data typically show ${fmt(state.oind, f.expected)}; DRC shows ${fmt(state.oind, f.actual)}.` : '');
-      const cav = o.weak ? 'Weak indicator: the crude death rate mostly reflects a population’s age structure (young populations have low rates), so it says little about the health system.'
-        : o.sparse ? 'Survey-based: each country has only a few years, so the latest survey up to the end of the window is used (year shown). Very low values in poor countries can mean people go without care rather than being protected.' : '';
-      bind('o-caveat', cav);
-      const src = OSRC[state.oind];
-      bind('o-source', src ? (src.db ? `Source: WHO Global Health Observatory, updated ${new Date(src.updated_at).toLocaleDateString()} (${src.source_file}).` : 'Source: WHO Global Health Observatory (built-in copy).') : '');
+    // outcomes
+    { const o = ind(state.oind), fo = RESULTS.outcome_scatter.fit;
+      TPL('out.h.scatter', 'out.h.scatter', { o: o.short }); TPL('out.h.trend', 'out.h.trend', { o: o.short });
+      $$('[data-tpl="out.fit"]').forEach((e) => { if (fo && fo.expected != null) I18N.tpl(e, 'out.fit', { e: B(fmt(state.oind, fo.expected)), a: B(fmt(state.oind, fo.actual)) }); else e.textContent = ''; });
+      $$('[data-tpl="o-caveat"]').forEach((e) => { e.textContent = o.weak ? T('out.cav.weak') : o.sparse ? T('out.cav.sparse') : ''; });
+      const os = OSRC[state.oind];
+      $$('[data-tpl="o-source"]').forEach((e) => { e.textContent = os ? (os.db ? T('out.src.db', { d: I18N.date(os.updated_at), f: os.source_file }) : T('out.src.static')) : ''; });
       const avail = OUT.filter((x) => OUTC.has(x.key)).map((x) => x.key);
       const sel = $('#o-ind');
-      if (sel.options.length !== avail.length) sel.replaceChildren(...avail.map((k) => new Option(ind(k).label, k)));
       if (!avail.includes(state.oind) && avail.length) state.oind = avail[0];
-      if (document.activeElement !== sel) sel.value = state.oind;
+      sel.replaceChildren(...avail.map((k) => new Option(ind(k).label, k)));
+      sel.value = state.oind;
     }
     const docN = PANEL.filter((r) => r.code === 'COD' && +r.documented === 1).length, allN = PANEL.filter((r) => r.code === 'COD').length;
-    bind('dq', `DRC: ${docN} of ${allN} years documented in WHO's metadata (solid points); hollow points are WHO estimates.`);
+    TPL('dq', 'trend.dq', { d: docN, n: allN });
     const thin = RESULTS.series.filter((d) => d.n < 5).map((d) => d.year);
-    bind('thin', thin.length ? 'Fewer than 5 peers with data in ' + thin.join(', ') + ' (hollow points): read those years with caution.' : 'At least 5 peers with data in every year.');
+    $$('[data-tpl="thin"]').forEach((e) => { e.textContent = thin.length ? T('trend.thin', { years: thin.join(', ') }) : T('trend.full'); });
+  }
+
+  // Static text that depends on the language only (labels, notes, option lists).
+  function renderLanguage() {
+    I18N.apply();
+    $$('#f-ind option').forEach((o) => { const i = IND.find((x) => x.key === o.value); if (i) o.textContent = i.label; });
+    for (const r of PANEL) r.location = I18N.country(r.code, r.location_en);
+    const sel = $('#f-country'), cur = state.country;
+    sel.replaceChildren(new Option(T('f.none'), ''), ...[...new Map(PANEL.filter((r) => r.code !== 'COD').map((r) => [r.code, r.location]))]
+      .sort((a, b) => a[1].localeCompare(b[1], I18N.lang())).map(([c, n]) => new Option(n, c)));
+    sel.value = cur;
+    const ul = $('#notes-list');
+    if (ul) {
+      ul.replaceChildren(...d3.range(I18N.noteCount).map((i) => {
+        const li = document.createElement('li'), b = document.createElement('b');
+        b.textContent = T(`note.${i}.h`) + ' ';
+        li.append(b, T(`note.${i}.t`, { release: META.release || 'WHO GHED', y: Y.constant, prelim: Y.prelim ? T('prelim', { y: Y.prelim }) : '' }));
+        return li;
+      }));
+    }
+    renderBanner();
+  }
+  let BANNER = null;
+  function renderBanner() {
+    const banner = $('#banner'); if (!BANNER) { banner.hidden = true; return; }
+    banner.hidden = false; banner.replaceChildren();
+    if (BANNER.kind === 'preview') {
+      banner.className = 'banner preview';
+      banner.append(T('banner.preview', { l: META.label, s: META.status }));
+      const a = document.createElement('a'); a.href = location.pathname + (I18N.lang() === 'fr' ? '?lang=fr' : ''); a.textContent = T('banner.back'); banner.appendChild(a);
+    } else { banner.className = 'banner warn'; banner.textContent = T('banner.fallback', { m: T(BANNER.msg) }); }
   }
 
   function renderCharts() {
@@ -777,8 +823,8 @@
     }));
     $('#f-share').addEventListener('click', async () => {
       const msg = $('#share-msg');
-      try { await navigator.clipboard.writeText(location.href); msg.textContent = 'Link to this view copied.'; }
-      catch { msg.textContent = 'Copy this address to share the view: ' + location.href; }
+      try { await navigator.clipboard.writeText(location.href); msg.textContent = T('f.copied'); }
+      catch { msg.textContent = T('f.copyfail', { url: location.href }); }
       setTimeout(() => { msg.textContent = ''; }, 5000);
     });
     $$('[data-dl]').forEach((b) => b.addEventListener('click', () => download(b.dataset.dl)));
@@ -837,10 +883,10 @@
     if (CFG.supabaseUrl && CFG.supabaseAnonKey) {
       if (state.preview) {
         const token = sessionToken();
-        if (!token) return { error: 'Sign in on the admin page to preview a draft.', fallback: true };
+        if (!token) return { error: 'banner.signin', fallback: true };
         try { const d = await rpc('get_dataset', { p_id: state.preview }, token); if (d && d.rows && d.rows.length) return Object.assign(d, { source: 'preview' }); }
         catch (e) { console.warn(e); }
-        return { error: 'This draft could not be opened. It may have been deleted, or your account is not on the team.', fallback: true };
+        return { error: 'banner.nodraft', fallback: true };
       }
       try { const d = await rpc('get_published_dataset'); if (d && d.rows && d.rows.length) return Object.assign(d, { source: 'live' }); }
       catch (e) { console.warn('Database unavailable, using the static copy.', e); }
@@ -882,18 +928,11 @@
     Y.first = +meta.first_year || 2010; Y.last = +meta.last_year || 2023;
     Y.constant = +meta.constant_year || 2023; Y.prelim = meta.preliminary_year ? +meta.preliminary_year : null;
     DEF.win = windows()[0];
-    setConstLabels();
     const sel = $('#f-win'); sel.replaceChildren(...windows().map((w) => new Option(w.replace('-', '–'), w)));
-    $$('#f-ind option').forEach((o) => { const i = IND.find((x) => x.key === o.value); if (i) o.textContent = i.label; });
-    const yy = (y) => String(y).slice(2);
-    bind('span-all', `${Y.first}–${Y.last}`);
-    bind('const-year', String(Y.constant));
-    bind('post-span', `${Y.last - 2}–${Y.last}`); bind('post-short', `${Y.last - 2}–${yy(Y.last)}`);
-    bind('horizon', String(HORIZON));
-    bind('prelim-note', Y.prelim ? `${Y.prelim} is preliminary and left out.` : '');
   }
 
   async function boot() {
+    I18N.apply();
     state = readState(); // before years are known: window is re-validated below
     let data;
     try { data = await loadData(); if (data.fallback) { const msg = data.error; data = await loadStatic(); data.notice = msg; } }
@@ -901,9 +940,11 @@
     PANEL = data.rows.map((r) => {
       // static CSVs from before v2 used *_usdYYYY_pc names
       for (const k of Object.keys(r)) { const m = /^(che|gghed|gdp)_usd\d{4}_pc$/.exec(k); if (m) { r[m[1] + '_pc_const'] = r[k]; delete r[k]; } }
+      r.location_en = r.location;
       return r;
     });
     META = data.meta || {};
+    DATA_SOURCE = data.source;
     applyYears(META);
     { // simulator defaults = DRC's latest values and its historical growth
       derive(PANEL);
@@ -912,22 +953,14 @@
     }
     await loadOutcomes();
     state = readState();
-    const banner = $('#banner');
-    if (data.source === 'preview') {
-      banner.hidden = false; banner.className = 'banner preview';
-      banner.textContent = `Preview of “${META.label}” (${META.status}). Only team members can see this. `;
-      const a = document.createElement('a'); a.href = location.pathname; a.textContent = 'Back to the published version'; banner.appendChild(a);
-    } else if (data.notice) { banner.hidden = false; banner.className = 'banner warn'; banner.textContent = data.notice + ' Showing the published version instead.'; state.preview = ''; }
-    const sel = $('#f-country');
-    [...new Map(PANEL.filter((r) => r.code !== 'COD').map((r) => [r.code, r.location]))].sort((a, b) => a[1].localeCompare(b[1]))
-      .forEach(([c, n]) => sel.appendChild(new Option(n, c)));
+    if (data.source === 'preview') BANNER = { kind: 'preview' };
+    else if (data.notice) { BANNER = { kind: 'warn', msg: data.notice }; state.preview = ''; }
     if (state.country && !PANEL.some((r) => r.code === state.country)) state.country = '';
-    const when = META.published_at ? new Date(META.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : (META.built || '—');
-    bind('release', META.release || 'WHO GHED');
-    bind('built', when);
-    bind('source', data.source === 'live' ? 'database, published' : data.source === 'preview' ? 'database, draft preview' : 'static copy, updated');
+    renderLanguage();
     $('#loading').hidden = true; $('#content').hidden = false;
     bindControls();
+    $$('[data-lang]').forEach((b) => b.addEventListener('click', () => I18N.setLang(b.dataset.lang)));
+    I18N.onChange(() => { renderLanguage(); update(); });
     update();
   }
 
