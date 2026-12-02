@@ -1,0 +1,5 @@
+node_modules/
+*.XLSX
+*.xlsx
+.DS_Store
+__pycache__/
