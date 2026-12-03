@@ -119,9 +119,11 @@ select:focus-visible, .btn:focus-visible, input:focus-visible { outline: 2px sol
 /* Findings: editorial cards */
 .findings { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 32px 36px; }
 .finding { border-top: 3px solid var(--c-muted); padding-top: 14px; }
-.finding.high { border-top-color: var(--bad); } .finding.medium { border-top-color: var(--c-oop); } .finding.ok { border-top-color: var(--ok); }
+.finding.high { border-top-color: var(--fg); } .finding.medium { border-top-color: var(--c-muted); } .finding.ok { border-top-color: var(--ok); }
 .finding .kicker { margin-bottom: 8px; color: var(--muted); }
-.finding.high .kicker { color: var(--bad); } .finding.medium .kicker { color: var(--c-oop); }
+.finding.high .kicker { color: var(--fg); } .finding.ok .kicker { color: var(--ok); }
+.finding .question { font-style: italic; }
+.finding .question b { font-style: normal; color: var(--accent); }
 .finding h3 { font: 600 21px/1.22 var(--serif); margin: 0 0 10px; letter-spacing: -.01em; }
 .finding p { margin: 0 0 10px; font-size: 15px; line-height: 1.55; }
 .finding .action { color: var(--muted); }
@@ -207,3 +209,13 @@ nav a { font-size: 13px; text-decoration: none; color: var(--fg); }
   .section, .finding, article { break-inside: avoid; }
   .footer { background: #fff; color: #111; }
 }
+
+/* Policy dialogue: role statement, team-only bar, About */
+.role-line { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
+.team-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 14px; padding: 10px 14px; border: 1px dashed var(--c-oop); font-size: 14px; }
+.team-bar[hidden] { display: none; }
+.tbl tr.grp th { text-align: left; font: 700 12px/1.3 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); padding-top: 18px; border-bottom: 1px solid var(--line, #ddd); }
+.about-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px 48px; }
+.about h3 { font: 600 19px/1.25 var(--serif); margin: 0 0 8px; }
+.about p { font-size: 15px; line-height: 1.6; margin: 0 0 14px; }
+.about-links { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }

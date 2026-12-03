@@ -86,6 +86,14 @@ If you change the Supabase project, also update the `connect-src` address in `ne
 - **Editorial design:** serif headlines with kickers, a "Data in focus" row of key figures, findings as article-style cards, and a dark footer. Fonts (Source Serif 4, Inter; SIL Open Font License) are bundled in `assets/fonts/`.
 - **Display:** light and dark themes, responsive down to 360px, keyboard and screen-reader labels, and a print stylesheet.
 
+## Policy dialogue, not public recommendations
+
+The public page shows **evidence and a question** for each finding ("Questions for policy dialogue"), with a role statement: policy choices rest with the competent Congolese authorities. There is an About section, a "Request an analysis" link and a "Report an error" link (address set by `contactEmail` in `public/assets/config.js`; leave it empty to hide the links).
+
+- **Options to discuss** (the former "suggested actions") are not in this repository. They live in the `public.briefing_text` table (`supabase/migrations/20261203000001_briefing.sql`), readable only by team members through row-level security, and editable by the owner. Signed-in team members see them under each question and can download a briefing note (an HTML page marked "not for publication"; print it to PDF from the browser).
+- **National commitments** from the PSN-CSU 2021–2030 and PNDS-PS 2024–2033 head the targets table (`NATIONAL` in `app.js`), each with its own horizon (2030 or 2033). Halving targets are applied to the 2019 value of the series shown on the site; see the "National commitments" note on the page for the caveats.
+- A data note explains the difference between the ~10% budget **allocation** reported in the PNDS and the ~4% **executed** share in WHO GHED (execution below 60%).
+
 ## Project layout
 
 ```

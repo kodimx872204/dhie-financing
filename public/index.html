@@ -33,6 +33,7 @@
       <a href="#trend-card" data-i18n="nav.trend">Trends</a>
       <a href="#compare" data-i18n="nav.compare">Comparisons</a>
       <a href="#downloads" data-i18n="nav.data">Data</a>
+      <a href="#about" data-i18n="nav.about">About</a>
     </nav>
   </div>
 </header>
@@ -101,8 +102,13 @@
     <section class="section wrap" id="findings-card">
       <header class="sec-head">
         <p class="kicker" data-i18n="sec.findings.k">Findings</p>
-        <h2 data-i18n="sec.findings.t">What this means for policy</h2>
+        <h2 data-i18n="sec.findings.t">Questions for policy dialogue</h2>
         <p class="dek" data-i18n="sec.findings.d"></p>
+        <p class="role-line"><span data-i18n="role.short"></span> <a href="#about" data-i18n="role.more"></a></p>
+        <div class="team-bar" data-team hidden>
+          <span data-i18n="team.note"></span>
+          <button type="button" class="btn" id="brief-dl" data-i18n="team.brief"></button>
+        </div>
       </header>
       <ol class="findings" id="findings"></ol>
     </section>
@@ -310,6 +316,27 @@
       </details>
     </section>
   </div>
+
+    <section class="section wrap about" id="about">
+      <header class="sec-head">
+        <p class="kicker" data-i18n="about.k">About</p>
+        <h2 data-i18n="about.t">Role and independence</h2>
+      </header>
+      <div class="about-grid">
+        <div>
+          <h3 data-i18n="about.h1"></h3>
+          <p data-i18n="about.p1"></p>
+          <p data-i18n="role.text"></p>
+        </div>
+        <div>
+          <h3 data-i18n="about.h2"></h3>
+          <p data-i18n="about.p2"></p>
+          <h3 data-i18n="about.h3"></h3>
+          <p data-i18n="about.p3"></p>
+          <p class="about-links"><a class="btn" data-contact="ask" href="#" data-i18n="contact.ask"></a> <a data-contact="fix" href="#" data-i18n="contact.fix"></a></p>
+        </div>
+      </div>
+    </section>
 </main>
 
 <footer class="footer">
@@ -317,6 +344,7 @@
     <div>
       <p class="foot-brand"><span class="wm-mark" aria-hidden="true"></span><span data-i18n="brand"></span></p>
       <p class="foot-about" data-i18n="foot.about"></p>
+      <p class="foot-about" data-i18n="role.text"></p>
     </div>
     <div>
       <h2 class="foot-h" data-i18n="foot.sources"></h2>
@@ -329,6 +357,8 @@
     <div>
       <h2 class="foot-h" data-i18n="foot.sites"></h2>
       <ul class="foot-links">
+        <li><a href="#about" data-i18n="nav.about"></a></li>
+        <li><a data-contact="ask" href="#" data-i18n="contact.ask"></a></li>
         <li><a href="#notes" data-i18n="foot.notes"></a></li>
         <li><a href="https://github.com/kodimx872204/dhie-financing" rel="noopener" data-i18n="foot.code"></a></li>
         <li><a href="admin.html" data-i18n="foot.admin"></a></li>

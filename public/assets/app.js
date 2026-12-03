@@ -60,6 +60,16 @@
   };
   const HORIZON = 2030; // SDG horizon used for "on track"
   for (const k of Object.keys(TARGETS)) Object.defineProperty(TARGETS[k], 'short', { get: () => T('tgt.' + k), configurable: true });
+  // National commitments: targets the DRC set itself (PSN-CSU 2021–2030, PNDS-PS 2024–2033).
+  // `rel` = percentage change from the plan's base year, applied to the series shown on this site.
+  // The PNDS also sets maternal mortality < 70 and under-5 mortality 25 by 2030, identical to the SDG rows.
+  const NATIONAL = [
+    { id: 'csu_uhc', key: 'uhc_sci', plan: 'csu', value: 60, dir: 'up', by: 2030 },
+    { id: 'csu_mmr', key: 'mmr', plan: 'csu', rel: -50, base: 2019, dir: 'down', by: 2030 },
+    { id: 'csu_u5mr', key: 'u5mr', plan: 'csu', rel: -50, base: 2019, dir: 'down', by: 2030 },
+    { id: 'csu_che', key: 'che_pc_const', plan: 'csu', value: 64, dir: 'up', by: 2030 },
+    { id: 'pnds_cdr', key: 'cdr', plan: 'pnds', value: 7, dir: 'down', by: 2033 }
+  ];
 
   const setConstLabels = () => {}; // labels come from I18N with the base year
 
@@ -244,7 +254,7 @@
       return out;
     },
     // Latest DRC value, trend over the last 10 years and when the benchmark is reached at that pace.
-    trajectory(panel, p, k, target, dir) {
+    trajectory(panel, p, k, target, dir, by = HORIZON) {
       const pts = panel.filter((r) => r.code === 'COD' && keep(p)(r) && +r.year > Y.last - 10 && num(r[k]) != null).map((r) => [+r.year, num(r[k])]).sort((a, b) => a[0] - b[0]);
       if (pts.length < 3) return null;
       const [ly, lv] = pts[pts.length - 1], usd = ind(k).usd;
@@ -256,12 +266,22 @@
       let eta = null;
       if (!met && toward) eta = usd ? ly + Math.log(target / lv) / slope : ly + (target - lv) / slope;
       const flat = usd ? Math.abs(Math.exp(slope) - 1) < 0.005 : Math.abs(slope) < 0.05;
-      const status = met ? 'met' : (toward && !flat ? (eta <= HORIZON ? 'on_track' : 'off_track') : (flat ? 'stalled' : 'worsening'));
+      const status = met ? 'met' : (toward && !flat ? (eta <= by ? 'on_track' : 'off_track') : (flat ? 'stalled' : 'worsening'));
       return { latest: r1(lv), latest_year: ly, trend: usd ? r1((Math.exp(slope) - 1) * 100) : Math.round(slope * 100) / 100,
-        trend_unit: usd ? 'pctyr' : ind(k).plain ? 'yr' : 'ptsyr', eta: eta == null ? null : Math.ceil(eta), status };
+        trend_unit: usd ? 'pctyr' : ind(k).plain ? 'yr' : 'ptsyr', eta: eta == null ? null : Math.ceil(eta), status, by };
     },
     targets(panel, p, snapshot) {
       const out = [];
+      for (const n of NATIONAL) {
+        let v = n.value, baseV = null;
+        if (n.rel != null) {
+          const r = panel.find((x) => x.code === 'COD' && +x.year === n.base && num(x[n.key]) != null);
+          if (!r) continue;
+          baseV = num(r[n.key]); v = baseV * (1 + n.rel / 100);
+        }
+        const t = calc.trajectory(panel, p, n.key, v, n.dir, n.by);
+        if (t) out.push(Object.assign({ indicator: n.key, benchmark: T('nat.' + n.id, { b: baseV == null ? '' : fmt(n.key, baseV) }), benchmark_value: r1(v), kind: 'national', plan: n.plan, commitment: n.id, rel: n.rel != null }, t));
+      }
       for (const [k, tg] of Object.entries(TARGETS)) {
         const t = calc.trajectory(panel, p, k, tg.value, tg.dir);
         if (t) out.push(Object.assign({ indicator: k, benchmark: tg.short, benchmark_value: tg.value, kind: 'target' }, t));
@@ -303,27 +323,30 @@
       const atT = path.find((d) => d.year === p.sy);
       return { base: b, path, atT, reach, reachBase, peerMedian, extra_musd: atT.scenario_total_musd - atT.baseline_total_musd };
     },
-    findings(R, p) {
+    // Evidence plus questions for policy dialogue. Suggested actions are kept out of the public site:
+    // each finding carries an action key and its values, and the text is loaded for signed-in team members only.
+    findings(R, p, panel = []) {
       const S = (k) => R.snapshot.find((r) => r.indicator === k) || {};
       const T2 = (k, kind = 'target') => R.targets.find((r) => r.indicator === k && r.kind === kind);
       const b = R.sim && R.sim.base, grp = GROUPS[p.group], out = [], win = p.win.replace('-', '–');
       const pace = (t) => t.eta && t.eta <= 2100 ? T('fd.pace.y', { y: t.eta }) : T('fd.pace.never');
       const P = I18N.pct, N = I18N.num, M = I18N.money;
-      const F = (id, level, vars) => out.push({ id, level, title: T(`fd.${id}.t`), evidence: T(`fd.${id}.e`, vars), action: T(`fd.${id}.a`, vars) });
+      const F = (id, level, vars, akey, avars) => out.push({ id, level, title: T(`fd.${id}.t`), evidence: T(`fd.${id}.e`, vars), question: T(`fd.${id}.q`, vars),
+        action_key: `fd.${akey || id}.a`, action_vars: avars || vars });
+      const drcSeries = (k) => ((OUTC.get(k) || new Map()).get('COD') || []);
+      const at = (l, y) => (l.find((d) => d.year === y) || {}).value;
       const hs = T2('gghed_gge'), hsPeer = S('gghed_gge');
       if (hs && b) {
         const perPt = b.gdp_pc * b.gge / 100 * 0.01;
-        F('priority', hs.status === 'met' ? 'ok' : 'high', { hs: P(hs.latest), y: hs.latest_year, grp, med: P(hsPeer.median), pace: pace(hs),
-          pp: M(perPt, 2), tot: I18N.musd(Math.round(perPt * b.pop / 1000)) });
-        out[out.length - 1].evidence = T('fd.priority.e', { hs: P(hs.latest), y: hs.latest_year, grp, med: P(hsPeer.median), pace: pace(hs) });
-        out[out.length - 1].action = T('fd.priority.a', { pp: M(perPt, 2), tot: I18N.musd(Math.round(perPt * b.pop / 1000)), y: b.year });
+        F('priority', hs.status === 'met' ? 'ok' : 'high', { hs: P(hs.latest), y: hs.latest_year, grp, med: P(hsPeer.median), pace: pace(hs) },
+          null, { pp: M(perPt, 2), tot: I18N.musd(Math.round(perPt * b.pop / 1000)), y: b.year });
       }
       const gge = S('gge_gdp');
       if (gge.drc != null && gge.median != null && gge.drc < gge.median) F('fiscal', 'high', { gge: P(gge.drc), win, grp, med: P(gge.median) });
       const gdp = T2('gghed_gdp');
       if (gdp && gdp.status !== 'met') F('gdp', 'medium', { v: P(gdp.latest), y: gdp.latest_year, pace: pace(gdp) });
       const oop = T2('oops_che'), oopPeer = S('oops_che');
-      if (oop && oop.status !== 'met') F('oop', oop.latest > 35 ? 'high' : 'medium', { v: P(oop.latest), y: oop.latest_year, grp, med: P(oopPeer.median) });
+      if (oop && oop.status !== 'met') F('oop', oop.latest > 35 && (oopPeer.median == null || oop.latest > oopPeer.median) ? 'high' : 'medium', { v: P(oop.latest), y: oop.latest_year, grp, med: P(oopPeer.median) });
       const ext = S('ext_che');
       if (ext.drc != null && ext.drc >= 30) F('donor', ext.median != null && ext.drc > ext.median ? 'high' : 'medium', { v: P(ext.drc), win, grp, med: P(ext.median) });
       if (R.income_fit_gghed && R.income_fit_gghed.pct_of_expected != null && R.income_fit_gghed.pct_of_expected < 90) {
@@ -332,24 +355,39 @@
       }
       const O = (k) => (R.outcomes || []).find((r) => r.indicator === k);
       const uhc = O('uhc_sci');
+      let uhcOk = false;
       if (uhc && uhc.drc != null) {
-        const l = ((OUTC.get('uhc_sci') || new Map()).get('COD') || []), v15 = (l.find((d) => d.year === 2015) || {}).value, last = l[l.length - 1];
-        const eff = uhc.expected_given_spending, ok = uhc.drc >= (eff ?? 0) - 2;
+        const l = drcSeries('uhc_sci'), v15 = at(l, 2015), last = l[l.length - 1];
+        const eff = uhc.expected_given_spending; uhcOk = eff != null && uhc.drc >= eff - 2;
         const since = v15 == null ? '' : last.value === v15 ? T('fd.uhc.same') : T(last.value > v15 ? 'fd.uhc.up' : 'fd.uhc.down', { d: N(Math.abs(last.value - v15), 0) });
         out.push({ id: 'uhc', level: uhc.median != null && uhc.drc < uhc.median ? 'high' : 'medium', title: T('fd.uhc.t'),
-          evidence: T('fd.uhc.e', { v: N(last.value, 0), y: last.year, since, grp, med: N(uhc.median, 0), eff: eff != null ? T(ok ? 'fd.uhc.effOk' : 'fd.uhc.effLow', { e: N(eff, 0) }) : '' }),
-          action: T(ok ? 'fd.uhc.aOk' : 'fd.uhc.aLow') });
+          evidence: T('fd.uhc.e', { v: N(last.value, 0), y: last.year, since, grp, med: N(uhc.median, 0), eff: eff != null ? T(uhcOk ? 'fd.uhc.effOk' : 'fd.uhc.effLow', { e: N(eff, 0) }) : '' }),
+          question: T(uhcOk ? 'fd.uhc.qOk' : 'fd.uhc.qLow'), action_key: uhcOk ? 'fd.uhc.aOk' : 'fd.uhc.aLow', action_vars: {} });
       }
       const mmr = O('mmr');
-      if (mmr && mmr.drc != null && mmr.drc > 70) F('mmr', mmr.median != null && mmr.drc > mmr.median ? 'high' : 'medium', { v: N(mmr.drc, 0), win, grp, med: N(mmr.median, 0), r: mmr.rank_best, n: mmr.of });
+      if (mmr && mmr.drc != null && mmr.drc > 70) {
+        const l = drcSeries('mmr'), v15 = at(l, 2015);
+        F('mmr', mmr.median != null && mmr.drc > mmr.median ? 'high' : 'medium', { v: N(mmr.drc, 0), win, grp, med: N(mmr.median, 0), r: mmr.rank_best, n: mmr.of,
+          since: v15 != null ? T('fd.mmr.since', { v: N(v15, 0) }) : '' });
+      }
       const u5 = O('u5mr');
       if (u5 && u5.drc != null && u5.drc > 25) {
-        const l = ((OUTC.get('u5mr') || new Map()).get('COD') || []), v15 = (l.find((d) => d.year === 2015) || {}).value, last = l[l.length - 1];
-        out.push({ id: 'u5mr', level: 'high', title: T('fd.u5.t'), action: T('fd.u5.a'),
-          evidence: T('fd.u5.e', { v: N(last.value, 1), y: last.year, since: v15 != null ? T('fd.u5.since', { v: N(v15, 1) }) : '', k: Math.round(1000 / last.value), grp, med: N(u5.median, 1), r: u5.rank_best, n: u5.of }) });
+        const l = drcSeries('u5mr'), v15 = at(l, 2015), last = l[l.length - 1];
+        F('u5', 'high', { v: N(last.value, 1), y: last.year, since: v15 != null ? T('fd.u5.since', { v: N(v15, 1) }) : '', k: Math.round(1000 / last.value), grp, med: N(u5.median, 1), r: u5.rank_best, n: u5.of });
+        out[out.length - 1].id = 'u5mr';
       }
       const c25 = O('cata25');
       if (c25 && c25.drc_year && c25.drc_year < Y.last - 7) F('finprot', 'medium', { y: c25.drc_year, v: fmt('cata25', c25.drc) });
+      // Progress worth recognising: what has improved since 2015.
+      const gains = [];
+      const gl = panel.filter((r) => r.code === 'COD' && num(r.gghed_pc_const) != null).sort((x, y) => x.year - y.year);
+      const g15 = gl.find((r) => +r.year === 2015), gL = gl[gl.length - 1];
+      if (g15 && gL && num(gL.gghed_pc_const) > num(g15.gghed_pc_const) * 1.05) gains.push(T('fd.progress.gov', { a: M(num(g15.gghed_pc_const), 2), b: M(num(gL.gghed_pc_const), 2), y: gL.year }));
+      const ml = drcSeries('mmr'), m15 = at(ml, 2015), mL = ml[ml.length - 1];
+      if (m15 && mL && mL.value < m15 * 0.95) gains.push(T('fd.progress.mmr', { a: N(m15, 0), b: N(mL.value, 0), y: mL.year, p: P((1 - mL.value / m15) * 100, 0) }));
+      if (uhcOk) gains.push(T('fd.progress.uhc'));
+      if (gains.length) out.push({ id: 'progress', level: 'ok', title: T('fd.progress.t'), evidence: gains.join(' ') + ' ' + T('fd.progress.free'), question: T('fd.progress.q'),
+        action_key: 'fd.progress.a', action_vars: {} });
       const order = { high: 0, medium: 1, ok: 2 };
       return out.sort((a, b2) => order[a.level] - order[b2.level]);
     }
@@ -597,19 +635,31 @@
   const STATUS = { met: 'good', on_track: 'good', off_track: 'warn', stalled: 'warn', worsening: 'bad' };
   function drawTargets(tb, rows) {
     tb.replaceChildren();
+    let group = null;
     for (const r of rows) {
+      if (r.kind !== group) {
+        group = r.kind;
+        const gr = tb.insertRow(); gr.className = 'grp';
+        const th = document.createElement('th'); th.scope = 'rowgroup'; th.colSpan = 7; th.textContent = T('tgrp.' + r.kind); gr.appendChild(th);
+      }
       const tr = tb.insertRow(), u = ind(r.indicator).usd;
       cell(tr, ind(r.indicator).label);
-      cell(tr, r.benchmark + ' (' + fmt(r.indicator, r.benchmark_value) + ')');
+      cell(tr, r.kind === 'national' && !r.rel ? r.benchmark : r.benchmark + ' (' + fmt(r.indicator, r.benchmark_value) + ')');
       cell(tr, T('inYear', { v: fmt(r.indicator, r.latest), y: r.latest_year }));
       const gap = r.benchmark_value - r.latest;
       cell(tr, r.status === 'met' ? '—' : (u ? I18N.money(Math.abs(gap), 1) : ind(r.indicator).plain ? I18N.num(Math.abs(gap), 0) : I18N.num(Math.abs(gap), 1) + ' ' + T('unit.pts')));
       cell(tr, (r.trend > 0 ? '+' : r.trend < 0 ? '−' : '') + I18N.num(Math.abs(r.trend), 2, true) + ' ' + T('unit.' + r.trend_unit));
       cell(tr, r.status === 'met' ? T('alreadyMet') : r.eta ? (r.eta > 2100 ? T('after2100') : String(r.eta)) : T('notOnTrend'));
-      const td = cell(tr, ''); const b = document.createElement('span'); b.className = 'pill ' + STATUS[r.status]; b.textContent = T('st.' + r.status, { h: HORIZON }); td.appendChild(b);
+      const td = cell(tr, ''); const b = document.createElement('span'); b.className = 'pill ' + STATUS[r.status]; b.textContent = T('st.' + r.status, { h: r.by || HORIZON }); td.appendChild(b);
     }
   }
 
+  // Team-only text (suggested actions), loaded from the database for signed-in team members.
+  let TEAM = null, BRIEF = {};
+  const actionText = (f) => {
+    const s = BRIEF[f.action_key + '|' + I18N.lang()] ?? BRIEF[f.action_key + '|en'];
+    return s == null ? null : s.replace(/\{(\w+)\}/g, (m, k) => (f.action_vars && f.action_vars[k] != null ? f.action_vars[k] : m));
+  };
   function drawFindings(ol, items) {
     ol.replaceChildren();
     if (!items.length) { const li = document.createElement('li'); li.textContent = T('nofindings'); ol.appendChild(li); return; }
@@ -618,9 +668,52 @@
       const k = document.createElement('p'); k.className = 'kicker'; k.textContent = T('lvl.' + f.level);
       const h = document.createElement('h3'); h.textContent = f.title;
       const e = document.createElement('p'); e.textContent = f.evidence;
-      const a = document.createElement('p'); a.className = 'action'; const s = document.createElement('b'); s.textContent = T('suggested'); a.append(s, f.action);
-      li.append(k, h, e, a); ol.appendChild(li);
+      const q = document.createElement('p'); q.className = 'question'; const qb = document.createElement('b'); qb.textContent = T('question'); q.append(qb, f.question);
+      li.append(k, h, e, q);
+      const act = TEAM ? actionText(f) : null;
+      if (act) { const a = document.createElement('p'); a.className = 'action'; const s = document.createElement('b'); s.textContent = T('suggested'); a.append(s, act); li.appendChild(a); }
+      ol.appendChild(li);
     }
+    $$('[data-team]').forEach((el) => { el.hidden = !TEAM; });
+  }
+  async function loadTeam() {
+    const token = sessionToken(); if (!token || !CFG.supabaseUrl) return;
+    try {
+      const role = await rpc('my_role', {}, token); if (!role) return;
+      BRIEF = (await rpc('get_briefing', {}, token)) || {}; TEAM = role;
+      drawFindings($('#findings'), RESULTS.findings || []);
+    } catch (e) { console.warn('Team view unavailable', e); }
+  }
+
+  // Briefing note for team members: a self-contained HTML page (print to PDF from the browser).
+  function briefingNote() {
+    const doc = document.implementation.createHTMLDocument(T('brief.title'));
+    const H = (tag, text, parent = doc.body) => { const el = doc.createElement(tag); if (text != null) el.textContent = text; parent.appendChild(el); return el; };
+    doc.documentElement.lang = I18N.lang();
+    const st = doc.createElement('style');
+    st.textContent = 'body{font:15px/1.55 Georgia,serif;max-width:760px;margin:40px auto;padding:0 20px;color:#1a1a1a}h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:28px 0 6px}.meta,.foot{color:#555;font-size:13px}.restricted{border:1px solid #b45309;color:#b45309;padding:6px 10px;font:600 12px/1.3 sans-serif;letter-spacing:.06em;text-transform:uppercase;display:inline-block}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid #ddd;padding:5px 6px;text-align:left}b{font-weight:600}';
+    doc.head.appendChild(st);
+    H('p', T('brief.restricted')).className = 'restricted';
+    H('h1', T('brief.title'));
+    H('p', T('brief.meta', { d: I18N.date(new Date().toISOString()), grp: GROUPS[state.group], win: winL(), release: META.release || 'WHO GHED' })).className = 'meta';
+    H('p', T('role.text'));
+    for (const f of RESULTS.findings || []) {
+      H('h2', f.title);
+      H('p', f.evidence);
+      const q = H('p'); H('b', T('question'), q); q.append(f.question);
+      const act = actionText(f); if (act) { const a = H('p'); H('b', T('suggested'), a); a.append(act); }
+    }
+    H('h2', T('sec.targets.t'));
+    const tbl = H('table'), hr = tbl.insertRow();
+    for (const k of ['th.indicator', 'th.benchmark', 'th.latest', 'th.status']) { const th = doc.createElement('th'); th.textContent = T(k); hr.appendChild(th); }
+    for (const r of RESULTS.targets || []) {
+      const tr = tbl.insertRow();
+      for (const v of [ind(r.indicator).label, r.benchmark + ' (' + fmt(r.indicator, r.benchmark_value) + ')', T('inYear', { v: fmt(r.indicator, r.latest), y: r.latest_year }), T('st.' + r.status, { h: r.by || HORIZON })]) tr.insertCell().textContent = v;
+    }
+    H('p', T('note.15.h') + ' ' + T('note.15.t'));
+    H('p', T('brief.foot', { url: location.origin + location.pathname })).className = 'foot';
+    const blob = new Blob(['<!DOCTYPE html>\n' + doc.documentElement.outerHTML], { type: 'text/html;charset=utf-8' });
+    save(blob, `drc_briefing_note_${I18N.lang()}_${new Date().toISOString().slice(0, 10)}.html`);
   }
 
   function drawSim(el, sim) {
@@ -674,7 +767,7 @@
     RESULTS.outcomes = calc.outcomes(PANEL, p);
     RESULTS.outcome_scatter = calc.outcomeScatter(PANEL, p, p.oind);
     RESULTS.outcome_series = calc.series(PANEL, Object.assign({}, p, { ind: p.oind }));
-    RESULTS.findings = calc.findings(RESULTS, p);
+    RESULTS.findings = calc.findings(RESULTS, p, PANEL);
   }
 
   let DATA_SOURCE = 'static';
@@ -754,6 +847,10 @@
   // Static text that depends on the language only (labels, notes, option lists).
   function renderLanguage() {
     I18N.apply();
+    $$('[data-contact]').forEach((a) => {
+      if (!CFG.contactEmail) { a.hidden = true; return; }
+      a.href = `mailto:${CFG.contactEmail}?subject=${encodeURIComponent(T(a.dataset.contact === 'fix' ? 'contact.fixSubject' : 'contact.subject'))}`;
+    });
     $$('#f-ind option').forEach((o) => { const i = IND.find((x) => x.key === o.value); if (i) o.textContent = i.label; });
     for (const r of PANEL) r.location = I18N.country(r.code, r.location_en);
     const sel = $('#f-country'), cur = state.country;
@@ -828,6 +925,7 @@
       setTimeout(() => { msg.textContent = ''; }, 5000);
     });
     $$('[data-dl]').forEach((b) => b.addEventListener('click', () => download(b.dataset.dl)));
+    const bn = $('#brief-dl'); if (bn) bn.addEventListener('click', briefingNote);
     let t; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(renderCharts, 120); }).observe($('#content'));
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderCharts);
     new MutationObserver(renderCharts).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -843,10 +941,12 @@
   function download(id) {
     const p = state;
     const rows = id === 'panel' ? PANEL : id === 'simulation' ? (RESULTS.sim ? RESULTS.sim.path : []) : id === 'outcome_scatter' ? RESULTS.outcome_scatter.rows : RESULTS[id];
-    const data = id === 'income_fit' ? [RESULTS.income_fit] : rows;
+    const data = id === 'income_fit' ? [RESULTS.income_fit] : id === 'findings' ? rows.map(({ id: k, level, title, evidence, question }) => ({ id: k, level, title, evidence, question })) : rows;
     const name = id === 'panel' ? 'drc_peers_panel.csv'
       : ['drc', id, p.group, ['snapshot', 'change', 'mix', 'targets', 'findings', 'simulation', 'outcomes'].includes(id) ? '' : id === 'outcome_scatter' ? p.oind : p.ind, ['series', 'change', 'targets', 'simulation'].includes(id) ? '' : p.win, id === 'simulation' ? `g${p.sg}_gov${p.sge}_health${p.shs}_${p.sy}` : '', p.country, p.years === 'doc' ? 'documented' : ''].filter(Boolean).join('_') + '.csv';
-    const blob = new Blob(['﻿' + toCSV(data)], { type: 'text/csv;charset=utf-8' });
+    save(new Blob(['﻿' + toCSV(data)], { type: 'text/csv;charset=utf-8' }), name);
+  }
+  function save(blob, name) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -962,9 +1062,10 @@
     $$('[data-lang]').forEach((b) => b.addEventListener('click', () => I18N.setLang(b.dataset.lang)));
     I18N.onChange(() => { renderLanguage(); update(); });
     update();
+    loadTeam();
   }
 
   // Expose calculations for tests (no effect on the page).
-  window.DHIE = { calc, DEF, Y, TARGETS, derive, setOutcomes: (m) => { OUTC = m; }, OUT };
+  window.DHIE = { calc, DEF, Y, TARGETS, NATIONAL, derive, setOutcomes: (m) => { OUTC = m; }, OUT };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
