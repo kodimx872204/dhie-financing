@@ -199,6 +199,8 @@ The tests cover:
 - the headline figures: DRC $3.7 vs a $8.8 median, rank 19 of 20
 - the upload processor and its validation rules.
 
-## Data licence
+## Licences
 
-The source data is from the WHO Global Health Expenditure Database. Cite WHO as the source when reusing the figures.
+- **Code:** MIT License (see `LICENSE`).
+- **Data:** extracts of the WHO Global Health Expenditure Database, the WHO Global Health Observatory (downloaded 1 December 2026) and UN IGME 2025 estimates, used under those organisations' published data policies. Cite WHO and UN IGME as the sources when reusing the figures.
+- **Fonts:** Source Serif 4 and Inter, SIL Open Font License (`public/assets/fonts/`).
