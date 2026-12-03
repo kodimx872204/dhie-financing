@@ -34,6 +34,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/configure-pages@v5
+      # Stamp local CSS/JS links with the commit, so browsers load the new files after each deploy
+      - name: Cache-bust assets
+        run: |
+          v="${GITHUB_SHA::7}"
+          sed -i -E "s#(href|src)=\"(assets/[^\"?]+\.(css|js))\"#\1=\"\2?v=${v}\"#g" public/*.html
+          grep -o 'assets/[^"]*?v=[0-9a-f]*' public/index.html | head -3
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
