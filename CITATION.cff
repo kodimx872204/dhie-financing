@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software or its figures, please cite the methods note below."
+title: "DHIE health financing module: DRC versus African peers"
+authors:
+  - family-names: "Mubay Pamimbo"
+    given-names: "Alpha"
+license: MIT
+repository-code: "https://github.com/kodimx872204/dhie-financing"
+url: "https://kodimx872204.github.io/dhie-financing/"
+preferred-citation:
+  type: report
+  title: "DHIE methods note: DRC health financing and outcomes benchmark"
+  authors:
+    - family-names: "Mubay Pamimbo"
+      given-names: "Alpha"
+  year: 2026
+  version: "v1"
+  publisher:
+    name: "Zenodo"
+  doi: "10.5281/zenodo.24774410"
+  url: "https://doi.org/10.5281/zenodo.24774410"

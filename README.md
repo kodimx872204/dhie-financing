@@ -4,6 +4,10 @@ A standalone web app that benchmarks the Democratic Republic of the Congo's heal
 
 The front end is a static site: plain HTML, CSS and JavaScript, with libraries bundled locally and no build step. Data comes from a **Supabase** database (Postgres), managed through an **admin page** where the team uploads, checks, previews, publishes and rolls back versions of the data. If the database can't be reached, the site falls back to the copy of the data shipped in `public/data/`.
 
+## Methods and citation
+
+Every source, cleaning rule and calculation is documented in the methods note: Mubay Pamimbo, A. (2026). *DHIE methods note: DRC health financing and outcomes benchmark* (v1). Zenodo. https://doi.org/10.5281/zenodo.24774410 ([![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24774410.svg)](https://doi.org/10.5281/zenodo.24774410)). GitHub's "Cite this repository" button uses `CITATION.cff`.
+
 ## How the data flows
 
 ```
