@@ -329,7 +329,7 @@
       const S = (k) => R.snapshot.find((r) => r.indicator === k) || {};
       const T2 = (k, kind = 'target') => R.targets.find((r) => r.indicator === k && r.kind === kind);
       const b = R.sim && R.sim.base, grp = GROUPS[p.group], out = [], win = p.win.replace('-', '–');
-      const pace = (t) => t.eta && t.eta <= 2100 ? T('fd.pace.y', { y: t.eta }) : T('fd.pace.never');
+      const pace = (t) => t.eta && t.eta <= 2033 ? T('fd.pace.y', { y: t.eta }) : T('fd.pace.late');
       const P = I18N.pct, N = I18N.num, M = I18N.money;
       const F = (id, level, vars, akey, avars) => out.push({ id, level, title: T(`fd.${id}.t`), evidence: T(`fd.${id}.e`, vars), question: T(`fd.${id}.q`, vars),
         action_key: `fd.${akey || id}.a`, action_vars: avars || vars });
@@ -367,13 +367,14 @@
       const mmr = O('mmr');
       if (mmr && mmr.drc != null && mmr.drc > 70) {
         const l = drcSeries('mmr'), v15 = at(l, 2015);
-        F('mmr', mmr.median != null && mmr.drc > mmr.median ? 'high' : 'medium', { v: N(mmr.drc, 0), win, grp, med: N(mmr.median, 0), r: mmr.rank_best, n: mmr.of,
+        const mL = l[l.length - 1];
+        F('mmr', mmr.median != null && mmr.drc > mmr.median ? 'high' : 'medium', { vl: N(mL.value, 0), y: mL.year, v: N(mmr.drc, 0), win, grp, med: N(mmr.median, 0), r: mmr.rank_best, n: mmr.of,
           since: v15 != null ? T('fd.mmr.since', { v: N(v15, 0) }) : '' });
       }
       const u5 = O('u5mr');
       if (u5 && u5.drc != null && u5.drc > 25) {
         const l = drcSeries('u5mr'), v15 = at(l, 2015), last = l[l.length - 1];
-        F('u5', 'high', { v: N(last.value, 1), y: last.year, since: v15 != null ? T('fd.u5.since', { v: N(v15, 1) }) : '', k: Math.round(1000 / last.value), grp, med: N(u5.median, 1), r: u5.rank_best, n: u5.of });
+        F('u5', 'high', { v: N(last.value, 0), y: last.year, since: v15 != null ? T('fd.u5.since', { v: N(v15, 0) }) : '', k: Math.round(1000 / last.value), grp, med: N(u5.median, 0), r: u5.rank_best, n: u5.of });
         out[out.length - 1].id = 'u5mr';
       }
       const c25 = O('cata25');
@@ -695,7 +696,7 @@
     doc.head.appendChild(st);
     H('p', T('brief.restricted')).className = 'restricted';
     H('h1', T('brief.title'));
-    H('p', T('brief.meta', { d: I18N.date(new Date().toISOString()), grp: GROUPS[state.group], win: winL(), release: META.release || 'WHO GHED' })).className = 'meta';
+    H('p', T('brief.meta', { d: I18N.date(new Date().toISOString()), grp: GROUPS[state.group], win: winL(), release: releaseL() })).className = 'meta';
     H('p', T('role.text'));
     for (const f of RESULTS.findings || []) {
       H('h2', f.title);
@@ -779,7 +780,7 @@
       rank: B(s.rank == null ? '—' : String(s.rank)), of: B(String(s.of)) });
     const when = META.published_at ? I18N.date(META.published_at) : (META.built ? I18N.date(META.built) : '—');
     const src = DATA_SOURCE === 'live' ? T('src.live', { d: when }) : DATA_SOURCE === 'preview' ? T('src.preview') : T('src.static', { d: when });
-    TPL('byline', 'hero.byline', { release: META.release || 'WHO GHED', source: src });
+    TPL('byline', 'hero.byline', { release: releaseL(), source: src });
     // data in focus: DRC's latest observed values
     const latest = (k) => PANEL.filter((r) => r.code === 'COD' && num(r[k]) != null).sort((a, b) => b.year - a.year)[0];
     const lg = latest('gghed_pc_const'), ls = latest('gghed_gge'), lo = latest('oops_che');
@@ -845,6 +846,13 @@
   }
 
   // Static text that depends on the language only (labels, notes, option lists).
+  // "WHO GHED, December 12th, 2025" -> "WHO GHED, 12 December 2025" / "GHED de l’OMS, 12 décembre 2025"
+  function releaseL() {
+    const r = META.release || 'WHO GHED';
+    const m = r.match(/([A-Z][a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/);
+    const d = m ? new Date(`${m[1]} ${m[2]}, ${m[3]} 12:00`) : null;
+    return d && !isNaN(d) ? T('release', { d: I18N.date(d) }) : r;
+  }
   function renderLanguage() {
     I18N.apply();
     $$('[data-contact]').forEach((a) => {
@@ -862,7 +870,7 @@
       ul.replaceChildren(...d3.range(I18N.noteCount).map((i) => {
         const li = document.createElement('li'), b = document.createElement('b');
         b.textContent = T(`note.${i}.h`) + ' ';
-        li.append(b, T(`note.${i}.t`, { release: META.release || 'WHO GHED', y: Y.constant, prelim: Y.prelim ? T('prelim', { y: Y.prelim }) : '' }));
+        li.append(b, T(`note.${i}.t`, { release: releaseL(), y: Y.constant, prelim: Y.prelim ? T('prelim', { y: Y.prelim }) : '' }));
         return li;
       }));
     }
